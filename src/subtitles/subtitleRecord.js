@@ -14,6 +14,8 @@ export const SUBTITLE_DEFAULTS = {
   anchor: "bottom",
   color: "#ffffff",
   font: "Analo Grotesk",
+  /** Seconds between automatic cue changes. 0 stays on the current cue. */
+  pace: 0,
 };
 
 function clamp(value, min, max, fallback) {
@@ -50,6 +52,7 @@ export function normalizeSubtitleSettings(raw = {}) {
     anchor: raw.anchor === "center" ? "center" : "bottom",
     color,
     font,
+    pace: clamp(raw.pace, 0, 120, SUBTITLE_DEFAULTS.pace),
   };
 }
 

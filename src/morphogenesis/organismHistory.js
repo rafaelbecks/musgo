@@ -210,6 +210,7 @@ function fieldLabel(section, key, value) {
     if (key === "anchor") return "subtitle place";
     if (key === "color") return "subtitle color";
     if (key === "font") return "subtitle font";
+    if (key === "pace") return "subtitle pace";
     if (key === "show") return value ? "subtitles on" : "subtitles off";
     return `subtitle ${key}`;
   }

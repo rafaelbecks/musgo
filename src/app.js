@@ -640,6 +640,13 @@ export async function bootApp({
   await morphSystem.sync();
   await toolsPanel.refreshModelTexture?.();
   if (!pendingOrganismFile) {
+    if (!pendingSrtFile) {
+      try {
+        await toolsPanel.loadManifesto();
+      } catch (err) {
+        console.error("[srt] manifesto load failed", err);
+      }
+    }
     ensureOrganismDraftId();
     markOrganismBaseline();
   }
@@ -703,6 +710,7 @@ export async function bootApp({
         morphSystem.applyLiveState();
       }
       morphSystem.update(delta);
+      toolsPanel.tickSubtitles?.(delta);
       if (!inVr) sensorController.update(delta);
       underwaterSystem.update(delta);
 

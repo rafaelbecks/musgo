@@ -670,9 +670,23 @@ export function createToolsPanel({
     label: "step",
     readonly: true,
   });
+  subFolder.addButton({ title: "Manifiesto" }).on("click", () => {
+    loadManifesto().catch((err) => {
+      console.error("[srt] manifesto load failed", err);
+      window.alert(err?.message || "No se pudo cargar el manifiesto.");
+    });
+  });
   subFolder.addBinding(subtitleUi, "show", { label: "show" }).on("change", () => {
     subtitles.sync();
   });
+  subFolder
+    .addBinding(subtitleUi, "pace", {
+      label: "pace s",
+      min: 0,
+      max: 60,
+      step: 0.5,
+    })
+    .on("change", () => subtitles.sync());
   subFolder
     .addBinding(subtitleUi, "fontSize", {
       label: "size",
@@ -709,6 +723,16 @@ export function createToolsPanel({
     const picked = file ?? (await pickSrtFile());
     await subtitles.loadFile(picked);
     pane.refresh();
+  }
+
+  async function loadManifesto() {
+    const res = await fetch("./assets/seamos-musgo.srt");
+    if (!res.ok) throw new Error("No se pudo cargar el manifiesto.");
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const file = new File([bytes], "seamos-musgo.srt", {
+      type: "application/x-subrip",
+    });
+    await loadSrtFile(file);
   }
 
   // Hidden panels: Acoustics, Playback, SuperCollider, External bridge
@@ -1594,5 +1618,9 @@ export function createToolsPanel({
       return morphUi.importModel(file, format);
     },
     loadSrtFile,
+    loadManifesto,
+    tickSubtitles(delta) {
+      subtitles.update(delta);
+    },
   };
 }

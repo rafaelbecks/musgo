@@ -105,6 +105,8 @@ export function createSubtitleOverlay(
     bytes: /** @type {Uint8Array | null} */ (null),
   };
   let suppressEdit = false;
+  let paceElapsed = 0;
+  const followOnly = document.body.classList.contains("is-output");
 
   const root = document.createElement("div");
   root.className = "subtitle-overlay";
@@ -177,6 +179,7 @@ export function createSubtitleOverlay(
     target.anchor = settings.anchor;
     target.color = settings.color;
     target.font = settings.font;
+    target.pace = settings.pace;
   }
 
   function emptyFile() {
@@ -185,6 +188,7 @@ export function createSubtitleOverlay(
     state.fileName = "";
     state.mime = "application/x-subrip";
     state.bytes = null;
+    paceElapsed = 0;
   }
 
   function applyRecord(record) {
@@ -194,6 +198,7 @@ export function createSubtitleOverlay(
     state.fileName = record.fileName;
     state.mime = record.mime;
     state.bytes = record.bytes;
+    paceElapsed = 0;
     render({ notify: true });
     onRefresh?.();
   }
@@ -201,9 +206,17 @@ export function createSubtitleOverlay(
   function step(direction) {
     const count = state.cues.length;
     if (!count) return;
+    paceElapsed = 0;
     state.index = (state.index + direction + count) % count;
     render({ notify: true });
     noteEdit();
+  }
+
+  function advance() {
+    const count = state.cues.length;
+    if (count < 2) return;
+    state.index = (state.index + 1) % count;
+    render({ notify: true });
   }
 
   function onKeyDown(ev) {
@@ -232,8 +245,22 @@ export function createSubtitleOverlay(
 
   return {
     sync() {
+      paceElapsed = 0;
       render({ notify: false });
       noteEdit();
+    },
+    update(delta) {
+      if (followOnly) return;
+      const settings = getSettings?.() ?? {};
+      const pace = clamp(settings.pace, 0, 120, 0);
+      if (pace <= 0 || settings.show === false || state.cues.length < 2) {
+        paceElapsed = 0;
+        return;
+      }
+      paceElapsed += Number(delta) || 0;
+      if (paceElapsed < pace) return;
+      paceElapsed = 0;
+      advance();
     },
     next() {
       step(1);
@@ -248,6 +275,7 @@ export function createSubtitleOverlay(
       state.fileName = loaded.fileName;
       state.mime = loaded.mime;
       state.bytes = loaded.bytes;
+      paceElapsed = 0;
       render({ notify: true });
       noteEdit();
       console.info(`[srt] loaded ${loaded.fileName} (${loaded.cues.length} cues)`);
