@@ -106,6 +106,7 @@ function getNoise3d(seed) {
 export function captureBaseGeometry(geometry) {
   const position = geometry.attributes.position;
   geometry.userData.basePosition = new Float32Array(position.array);
+  geometry.userData.noiseAtRest = false;
   // Keep authored / loader normals. Recomputing on non-indexed USDZ
   // triangles produces per-face (faceted) shading.
   if (!geometry.attributes.normal) {
@@ -231,12 +232,16 @@ export function applyNoiseDeform(geometry, params, mix, timeSeconds = 0) {
   const normal = geometry.attributes.normal;
 
   if (mix <= 0.0001) {
+    if (geometry.userData.noiseAtRest) return;
     position.array.set(basePos);
     normal.array.set(baseNorm);
     position.needsUpdate = true;
     normal.needsUpdate = true;
+    geometry.userData.noiseAtRest = true;
     return;
   }
+
+  geometry.userData.noiseAtRest = false;
 
   const target = params.noiseTarget === "element" ? "element" : "whole";
   if (target === "element") {

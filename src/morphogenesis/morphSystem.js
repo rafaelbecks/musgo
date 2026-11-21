@@ -1201,6 +1201,7 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
     live.needsUpdate = true;
     refreshGeometryNormals(geometry);
     geometry.userData.baseNormal = new Float32Array(geometry.attributes.normal.array);
+    geometry.userData.noiseAtRest = false;
     applyNoiseDeform(geometry, morphParams, noiseMix, elapsed);
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
@@ -1229,6 +1230,7 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
     live.needsUpdate = true;
     refreshGeometryNormals(geometry);
     geometry.userData.baseNormal = new Float32Array(geometry.attributes.normal.array);
+    geometry.userData.noiseAtRest = false;
     applyNoiseDeform(geometry, morphParams, noiseMix, elapsed);
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
