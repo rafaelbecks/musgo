@@ -8,6 +8,11 @@ import {
   NOISE_TARGET_LABELS,
 } from "./dla/constants.js";
 import {
+  LENIA_PRESET_LABELS,
+  hatchLenia,
+  varyLenia,
+} from "./lenia/index.js";
+import {
   loadModelCatalog,
   modelsToOptions,
 } from "./modelCatalog.js";
@@ -93,6 +98,10 @@ const DLA_ELEMENT_SHAPE_OPTIONS = Object.fromEntries(
 
 const NOISE_TARGET_OPTIONS = Object.fromEntries(
   Object.entries(NOISE_TARGET_LABELS).map(([id, label]) => [label, id])
+);
+
+const LENIA_PRESET_OPTIONS = Object.fromEntries(
+  Object.entries(LENIA_PRESET_LABELS).map(([id, label]) => [label, id])
 );
 
 function bind(folder, obj, key, opts, onChange) {
@@ -198,6 +207,7 @@ export async function setupMorphUI(
   }
 
   const shapeFolders = {};
+  let syncLeniaRingVisibility = () => {};
 
   function syncShapeFolders() {
     const shape = morphParams.shape;
@@ -211,14 +221,17 @@ export async function setupMorphUI(
     shapeFolders.lsystemSegments.hidden =
       shape !== "lsystem" || morphParams.lsystemPreset !== "shrimp";
     shapeFolders.dla.hidden = shape !== "dla";
+    shapeFolders.lenia.hidden = shape !== "lenia";
     const stacked = morphParams.catenoidMode === "stacked";
     shapeFolders.catenoidStackCount.hidden = !stacked;
     shapeFolders.catenoidStackSpacing.hidden = !stacked;
     if (modelFolder) modelFolder.hidden = !isModel;
     if (segmentsInput) {
-      segmentsInput.hidden = isModel || shape === "lsystem" || shape === "dla";
+      segmentsInput.hidden =
+        isModel || shape === "lsystem" || shape === "dla" || shape === "lenia";
     }
     if (noiseTargetInput) noiseTargetInput.hidden = shape !== "dla";
+    syncLeniaRingVisibility?.();
     syncModelTextureFolder?.();
   }
 
@@ -601,6 +614,140 @@ export async function setupMorphUI(
     { label: "mesh detail", min: 0, max: 2, step: 1 },
     onChange
   );
+
+  shapeFolders.lenia = folder.addFolder({
+    title: "Lenia creature (experimental)",
+    expanded: true,
+  });
+  const leniaRingInputs = [];
+
+  bind(
+    shapeFolders.lenia,
+    morphParams,
+    "leniaPreset",
+    { label: "species", options: LENIA_PRESET_OPTIONS },
+    async () => {
+      hatchLenia(morphParams);
+      syncLeniaRingVisibility();
+      await onChange?.();
+    }
+  );
+  bind(
+    shapeFolders.lenia,
+    morphParams,
+    "leniaStatus",
+    { label: "status", readonly: true },
+    null
+  );
+  bind(
+    shapeFolders.lenia,
+    morphParams,
+    "leniaAlive",
+    { label: "alive" },
+    async () => {
+      if (morphParams.leniaAlive) {
+        morphSystem.resumeLeniaLife?.();
+      } else {
+        morphParams.leniaStatus = "paused";
+      }
+      await onChange?.();
+    }
+  );
+  bind(
+    shapeFolders.lenia,
+    morphParams,
+    "leniaGridSize",
+    { label: "grid", min: 64, max: 256, step: 64 },
+    onChange
+  );
+  bind(
+    shapeFolders.lenia,
+    morphParams,
+    "leniaMu",
+    { label: "μ growth", min: 0.01, max: 0.5, step: 0.001 },
+    onChange
+  );
+  bind(
+    shapeFolders.lenia,
+    morphParams,
+    "leniaSigma",
+    { label: "σ growth", min: 0.001, max: 0.12, step: 0.0005 },
+    onChange
+  );
+  bind(
+    shapeFolders.lenia,
+    morphParams,
+    "leniaR",
+    { label: "R radius", min: 3, max: 48, step: 1 },
+    onChange
+  );
+  bind(
+    shapeFolders.lenia,
+    morphParams,
+    "leniaT",
+    { label: "T time", min: 1, max: 64, step: 1 },
+    onChange
+  );
+  bind(
+    shapeFolders.lenia,
+    morphParams,
+    "leniaRingCount",
+    { label: "rings", min: 1, max: 4, step: 1 },
+    async () => {
+      syncLeniaRingVisibility();
+      await onChange?.();
+    }
+  );
+  for (let i = 0; i < 4; i++) {
+    leniaRingInputs.push(
+      bind(
+        shapeFolders.lenia,
+        morphParams,
+        `leniaRing${i}`,
+        { label: `β${i + 1}`, min: 0, max: 1, step: 0.01 },
+        onChange
+      )
+    );
+  }
+  syncLeniaRingVisibility = () => {
+    const n = Math.max(1, Math.min(4, Math.round(morphParams.leniaRingCount ?? 1)));
+    for (let i = 0; i < 4; i++) {
+      if (leniaRingInputs[i]) leniaRingInputs[i].hidden = i >= n;
+    }
+  };
+  syncLeniaRingVisibility();
+  bind(
+    shapeFolders.lenia,
+    morphParams,
+    "leniaThreshold",
+    { label: "mesh threshold", min: 0.01, max: 0.4, step: 0.01 },
+    onChange
+  );
+  bind(
+    shapeFolders.lenia,
+    morphParams,
+    "leniaThickness",
+    { label: "thickness", min: 0.05, max: 1.5, step: 0.05 },
+    onChange
+  );
+  bind(
+    shapeFolders.lenia,
+    morphParams,
+    "leniaSpeed",
+    { label: "speed", min: 0.1, max: 4, step: 0.1 },
+    onChange
+  );
+  shapeFolders.lenia.addButton({ title: "Hatch" }).on("click", async () => {
+    hatchLenia(morphParams);
+    syncLeniaRingVisibility();
+    shapeFolders.lenia.refresh?.();
+    await onChange?.();
+  });
+  shapeFolders.lenia.addButton({ title: "Vary" }).on("click", async () => {
+    varyLenia(morphParams);
+    syncLeniaRingVisibility();
+    await onChange?.();
+  });
 
   const rotFolder = folder.addFolder({ title: "Rotation", expanded: true });
 

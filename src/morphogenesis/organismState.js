@@ -95,6 +95,13 @@ let envAssetHooks = null;
  * } | null} */
 let sculptHooks = null;
 
+/** @type {{
+ *   getForSave?: () => object | null,
+ *   apply?: (block: object | null) => boolean,
+ *   reset?: () => void,
+ * } | null} */
+let leniaFieldHooks = null;
+
 /** Filled by the history module so edits and saves can be recorded without a circular import. */
 let onEdited = () => {};
 let onFileSaved = () => {};
@@ -130,6 +137,11 @@ export function setOrganismEnvAssetHooks(hooks) {
 /** Register sculpt base-cage hooks for undo/redo fingerprints + restore. */
 export function setOrganismSculptHooks(hooks) {
   sculptHooks = hooks;
+}
+
+/** Register Lenia field snapshot hooks (saved with .organism, not fingerprinted live). */
+export function setOrganismLeniaFieldHooks(hooks) {
+  leniaFieldHooks = hooks;
 }
 
 /** Restore morph / viewer / underwater to factory defaults (before file merge). */
@@ -256,10 +268,18 @@ export function getOrganismSession() {
   };
 }
 
+/** Runtime-only morph keys — change as the creature lives without marking dirty. */
+const MORPH_FINGERPRINT_SKIP = new Set(["leniaStatus"]);
+
 function contentFingerprint() {
   clampMorphParams();
   return JSON.stringify({
-    morph: Object.fromEntries(MORPH_PARAM_KEYS.map((k) => [k, morphParams[k]])),
+    morph: Object.fromEntries(
+      MORPH_PARAM_KEYS.filter((k) => !MORPH_FINGERPRINT_SKIP.has(k)).map((k) => [
+        k,
+        morphParams[k],
+      ])
+    ),
     viewer: Object.fromEntries(VIEWER_KEYS.map((k) => [k, viewerParams[k]])),
     underwater: Object.fromEntries(UNDERWATER_KEYS.map((k) => [k, viewerParams[k]])),
     midi: midiHooks?.serialize?.() ?? null,
@@ -303,6 +323,10 @@ export function serializeOrganism({
   if (includeSculpt) {
     const sculpt = sculptHooks?.getForSave?.();
     if (sculpt) state.sculpt = sculpt;
+  }
+  if (morphParams.shape === "lenia") {
+    const leniaField = leniaFieldHooks?.getForSave?.();
+    if (leniaField) state.leniaField = leniaField;
   }
   return state;
 }
@@ -360,6 +384,12 @@ export function applyOrganismState(state) {
 
   // Always replace LFOs from file (missing block → clear)
   modulationSystem.loadSerialized(state.modulation ?? null);
+
+  if (state.leniaField) {
+    leniaFieldHooks?.apply?.(state.leniaField);
+  } else if (morphParams.shape !== "lenia") {
+    leniaFieldHooks?.reset?.();
+  }
 
   if (morphParams.glassEnabled) {
     viewerParams.wireframe = false;
@@ -621,6 +651,7 @@ export async function createNewOrganism() {
   if (midiHooks?.reset) {
     await midiHooks.reset();
   }
+  leniaFieldHooks?.reset?.();
   session.filename = null;
   session.fileHandle = null;
   ensureOrganismDraftId({ fresh: true });

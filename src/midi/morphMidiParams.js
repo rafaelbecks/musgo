@@ -12,6 +12,7 @@ import {
   DLA_ELEMENT_SHAPES,
   NOISE_TARGETS,
 } from "../morphogenesis/dla/constants.js";
+import { LENIA_PRESET_IDS } from "../morphogenesis/lenia/presets.js";
 
 const GIELIS_FAMILY_OPTIONS = ["superellipse", "superrose", "superspiral"];
 const GIELIS_PHI_MODE_OPTIONS = ["latitude", "full"];
@@ -124,6 +125,18 @@ const SHAPE_SPECIFIC = {
     select("dlaElementShape", "element", DLA_ELEMENT_SHAPE_OPTIONS),
     num("dlaOrientRandom", "orient random", 0, 1, 0.05),
     num("dlaMeshDetail", "mesh detail", 0, 2, 1),
+  ],
+  lenia: [
+    select("leniaPreset", "species", LENIA_PRESET_IDS),
+    num("leniaMu", "μ growth", 0.01, 0.5, 0.001),
+    num("leniaSigma", "σ growth", 0.001, 0.12, 0.0005),
+    num("leniaR", "R radius", 3, 48, 1),
+    num("leniaT", "T time", 1, 64, 1),
+    num("leniaRing0", "β1", 0, 1, 0.01),
+    num("leniaRing1", "β2", 0, 1, 0.01),
+    num("leniaThreshold", "threshold", 0.01, 0.4, 0.01),
+    num("leniaThickness", "thickness", 0.05, 1.5, 0.05),
+    num("leniaSpeed", "speed", 0.1, 4, 0.1),
   ],
   model: [],
 };

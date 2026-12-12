@@ -6,6 +6,7 @@ import {
   DLA_ELEMENT_SHAPES,
   NOISE_TARGETS,
 } from "./dla/constants.js";
+import { LENIA_PRESET_IDS } from "./lenia/presets.js";
 
 export const MORPH_SHAPES = [
   "torus",
@@ -15,6 +16,7 @@ export const MORPH_SHAPES = [
   "baschetLeaf",
   "lsystem",
   "dla",
+  "lenia",
   "model",
 ];
 
@@ -26,6 +28,7 @@ export const SHAPE_LABELS = {
   baschetLeaf: "Baschet leaf",
   lsystem: "L-system organism",
   dla: "DLA (moss / coral)",
+  lenia: "Lenia creature (experimental)",
   model: "model collection",
 };
 
@@ -105,6 +108,25 @@ export const morphParams = {
   dlaMeshDetail: 1,
   dlaElementShape: "sphere",
   dlaOrientRandom: 1,
+  leniaPreset: "orbium",
+  leniaGridSize: 128,
+  leniaR: 13,
+  leniaT: 10,
+  leniaMu: 0.15,
+  leniaSigma: 0.015,
+  leniaKn: 1,
+  leniaGn: 1,
+  leniaRingCount: 1,
+  leniaRing0: 1,
+  leniaRing1: 0,
+  leniaRing2: 0,
+  leniaRing3: 0,
+  leniaThreshold: 0.08,
+  leniaThickness: 0.45,
+  leniaSpeed: 1,
+  leniaRemeshEvery: 2,
+  leniaAlive: true,
+  leniaStatus: "idle",
   rotationX: 0,
   rotationY: 0,
   rotationZ: 0,
@@ -279,6 +301,34 @@ export function clampMorphParams() {
     morphParams.dlaElementShape = "sphere";
   }
   morphParams.dlaOrientRandom = Math.max(0, Math.min(1, morphParams.dlaOrientRandom));
+  if (!LENIA_PRESET_IDS.includes(morphParams.leniaPreset)) {
+    morphParams.leniaPreset = "orbium";
+  }
+  morphParams.leniaGridSize = Math.max(
+    64,
+    Math.min(256, Math.round(morphParams.leniaGridSize))
+  );
+  morphParams.leniaR = Math.max(3, Math.min(48, Math.round(morphParams.leniaR)));
+  morphParams.leniaT = Math.max(1, Math.min(64, morphParams.leniaT));
+  morphParams.leniaMu = Math.max(0.01, Math.min(0.5, morphParams.leniaMu));
+  morphParams.leniaSigma = Math.max(0.001, Math.min(0.12, morphParams.leniaSigma));
+  morphParams.leniaKn = Math.max(1, Math.min(4, Math.round(morphParams.leniaKn)));
+  morphParams.leniaGn = Math.max(1, Math.min(3, Math.round(morphParams.leniaGn)));
+  morphParams.leniaRingCount = Math.max(
+    1,
+    Math.min(4, Math.round(morphParams.leniaRingCount))
+  );
+  for (let i = 0; i < 4; i++) {
+    const key = `leniaRing${i}`;
+    morphParams[key] = Math.max(0, Math.min(1, morphParams[key] ?? 0));
+  }
+  morphParams.leniaThreshold = Math.max(0.01, Math.min(0.5, morphParams.leniaThreshold));
+  morphParams.leniaThickness = Math.max(0.05, Math.min(1.5, morphParams.leniaThickness));
+  morphParams.leniaSpeed = Math.max(0.1, Math.min(4, morphParams.leniaSpeed));
+  morphParams.leniaRemeshEvery = Math.max(
+    1,
+    Math.min(8, Math.round(morphParams.leniaRemeshEvery))
+  );
   if (!NOISE_TARGETS.includes(morphParams.noiseTarget)) {
     morphParams.noiseTarget = "whole";
   }

@@ -23,6 +23,7 @@ Open the app (or press **space**) to enter the editor — or drop a `.organism` 
 - **Baschet leaf** — folded-metal leaf lofted into a shell
 - **L-system** — rewrite grammars as tapered tubes (shrimp, anthropod, plant, bush, algae, dragon, …)
 - **DLA (moss / coral)** — diffusion-limited aggregation into branched clusters
+- **Lenia creature (experimental)** — Chan’s continuous cellular automaton as a living 3D body (species presets from the Lenia bestiary; plane omitted)
 - **Imported model** — GLB · OBJ · USDZ · STL (can embed in `.organism`)
 
 ## Sculpt

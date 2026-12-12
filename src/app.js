@@ -19,6 +19,7 @@ import {
   ensureOrganismDraftId,
   markOrganismBaseline,
   setOrganismSculptHooks,
+  setOrganismLeniaFieldHooks,
   syncOrganismDirty,
 } from "./morphogenesis/organismState.js";
 import {
@@ -81,6 +82,12 @@ export async function bootApp({
     capture: () => morphSystem.captureSculptSnapshot(),
     getForSave: () => morphSystem.getSculptForSave(),
     apply: (snapshot) => morphSystem.applySculptSnapshot(snapshot),
+  });
+
+  setOrganismLeniaFieldHooks({
+    getForSave: () => morphSystem.getLeniaFieldForSave?.() ?? null,
+    apply: (block) => morphSystem.applyLeniaFieldFromOrganism?.(block) ?? false,
+    reset: () => morphSystem.resetLeniaSession?.(),
   });
 
   const sculptToolbar = createSculptToolbar({

@@ -16,6 +16,16 @@ import {
   refreshGeometryNormals,
   computePositionSharedNormals,
 } from "./noiseDeform.js";
+import {
+  tickLenia,
+  freezeLenia,
+  resumeLenia,
+  isLeniaFrozen,
+  getLeniaFieldForSave,
+  applyLeniaFieldFromOrganism,
+  resetLeniaSession,
+  createLeniaGeometry,
+} from "./lenia/index.js";
 import { modelFileFormat } from "../ui/modelFilePicker.js";
 import { imageFileFormat } from "../ui/imageFilePicker.js";
 
@@ -94,6 +104,21 @@ const EXPORT_PARAM_KEYS = [
   "dlaMeshDetail",
   "dlaElementShape",
   "dlaOrientRandom",
+  "leniaPreset",
+  "leniaGridSize",
+  "leniaR",
+  "leniaT",
+  "leniaMu",
+  "leniaSigma",
+  "leniaKn",
+  "leniaGn",
+  "leniaRingCount",
+  "leniaRing0",
+  "leniaRing1",
+  "leniaRing2",
+  "leniaRing3",
+  "leniaThreshold",
+  "leniaThickness",
   "modelFile",
   "noiseAmplitude",
   "noiseScale",
@@ -1086,7 +1111,33 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
     updateTransform();
   }
 
-  function updateNoise(delta) {
+  function remeshLeniaCreature() {
+    if (morphParams.shape !== "lenia") return;
+    const geometry = createLeniaGeometry(
+      morphParams.extent,
+      morphParams
+    );
+    assignGeometry(geometry);
+    builtKey = geometryConfigKey();
+    noiseMix = morphParams.noiseEnabled ? noiseMix : 0;
+    if (mesh?.geometry) {
+      captureBaseGeometry(mesh.geometry);
+      applyNoiseDeform(
+        mesh.geometry,
+        morphParams,
+        noiseMix,
+        morphParams.animateNoise ? elapsed : 0
+      );
+    }
+    updateTransform();
+  }
+
+  function update(delta) {
+    if (morphParams.shape === "lenia") {
+      const needsRemesh = tickLenia(morphParams, delta);
+      if (needsRemesh) remeshLeniaCreature();
+    }
+
     if (!mesh) return;
     elapsed += delta;
 
@@ -1200,6 +1251,11 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
    */
   function sculptBase(deformFn) {
     if (!mesh?.geometry) return false;
+    if (morphParams.shape === "lenia" && !isLeniaFrozen()) {
+      freezeLenia();
+      morphParams.leniaAlive = false;
+      morphParams.leniaStatus = "frozen";
+    }
     const geometry = mesh.geometry;
     if (!geometry.userData.basePosition) captureBaseGeometry(geometry);
     const basePositions = geometry.userData.basePosition;
@@ -1316,7 +1372,18 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
   return {
     sync,
     applyLiveState,
-    update: updateNoise,
+    update,
+    remeshLeniaCreature,
+    getLeniaFieldForSave,
+    applyLeniaFieldFromOrganism: (block) =>
+      applyLeniaFieldFromOrganism(block, morphParams),
+    resetLeniaSession,
+    resumeLeniaLife() {
+      resumeLenia(morphParams);
+      // Resuming life invalidates any sculpt cage (vertex count will change).
+      sculptRevision = 0;
+      remeshLeniaCreature();
+    },
     applyTransform: updateTransform,
     applyMaterial: () => {
       if (mesh) applyMaterialState(mesh.material);
