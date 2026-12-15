@@ -37,10 +37,23 @@
 </div>
 
 <div id="app" hidden>
+  <aside id="outliner" hidden>
+    <header class="panel-header panel-header--outliner">
+      <h2>Organisms</h2>
+      <button id="outliner-add" class="outliner__add" type="button" title="Add organism" aria-label="Add organism">
+        <ion-icon name="add-outline" aria-hidden="true"></ion-icon>
+      </button>
+    </header>
+    <div id="outliner-list" role="listbox" aria-label="Organisms"></div>
+  </aside>
+
   <main id="viewer-panel">
     <header class="panel-header panel-header--viewer">
       <h1>MUSGO</h1>
       <p class="subtitle" id="specimen-label"></p>
+      <button id="output-pop" class="icon-button" type="button" title="Open output in a separate window" aria-label="Open output in a separate window" aria-pressed="false">
+        <ion-icon name="tv-outline" aria-hidden="true"></ion-icon>
+      </button>
     </header>
     <div id="viewer-mount"></div>
   </main>
