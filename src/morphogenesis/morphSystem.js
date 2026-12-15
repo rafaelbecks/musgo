@@ -1641,6 +1641,50 @@ export function createMorphSystem({
     syncOrganismDirty();
   }
 
+  function deleteOutlinerKey(key) {
+    if (typeof key !== "string" || !sceneLive()) return false;
+    if (key.startsWith("copy:")) {
+      if (!usingArray() || sceneState.count <= 1) return false;
+      const index = Number(key.slice(5));
+      if (!Number.isInteger(index) || index < 0 || index >= sceneState.count) return false;
+      if (Array.isArray(sceneState.copyNames)) sceneState.copyNames.splice(index, 1);
+      sceneState.count -= 1;
+      if (selectedCopyIndex > index) selectedCopyIndex -= 1;
+      else if (selectedCopyIndex === index) {
+        selectedCopyIndex = Math.min(index, sceneState.count - 1);
+      }
+      selectionActive = true;
+      updateTransform();
+      onSceneChange?.();
+      syncOrganismDirty();
+      return true;
+    }
+    if (sceneState.instances.length <= 1) return false;
+    const index = sceneState.instances.findIndex((item) => item.id === key);
+    if (index < 0) return false;
+    const next = sceneState.instances[index === 0 ? 1 : index - 1];
+    disposeInstanceTexture(key);
+    const side = sideMeshes.get(key);
+    if (side) {
+      scene.remove(side);
+      side.geometry?.dispose();
+      disposeMaterialTree(side.material);
+      sideMeshes.delete(key);
+    }
+    const removingLive = key === loadedInstanceId;
+    sceneState.instances.splice(index, 1);
+    if (removingLive) {
+      void loadInstance(next);
+      return true;
+    }
+    if (sceneState.activeId === key) sceneState.activeId = loadedInstanceId;
+    outlinerKey = "";
+    updateTransform();
+    onSceneChange?.();
+    syncOrganismDirty();
+    return true;
+  }
+
   function toggleMoveForKey(key) {
     if (typeof key !== "string" || !sceneLive()) return;
     const item = getOutlinerState().items.find((row) => row.key === key);
@@ -1691,23 +1735,13 @@ export function createMorphSystem({
 
   let composeWasLive = false;
   let activating = false;
-  async function activateInstance(id) {
-    if (!usingCompose() || !id || activating) return;
-    ensureComposeInstances();
-    if (id === loadedInstanceId) {
-      selectionActive = true;
-      sceneState.activeId = id;
-      updateTransform();
-      return;
-    }
-    const inst = instanceById(id);
+  async function loadInstance(inst) {
     if (!inst) return;
-    commitActiveInstance();
     activating = true;
     selectionActive = true;
     try {
-      sceneState.activeId = id;
-      loadedInstanceId = id;
+      sceneState.activeId = inst.id;
+      loadedInstanceId = inst.id;
       applySnapshot(inst.params);
       await adoptInstanceTexture(inst);
       builtKey = null;
@@ -1722,6 +1756,21 @@ export function createMorphSystem({
       activating = false;
       commitActiveInstance();
     }
+  }
+
+  async function activateInstance(id) {
+    if (!usingCompose() || !id || activating) return;
+    ensureComposeInstances();
+    if (id === loadedInstanceId) {
+      selectionActive = true;
+      sceneState.activeId = id;
+      updateTransform();
+      return;
+    }
+    const inst = instanceById(id);
+    if (!inst) return;
+    commitActiveInstance();
+    await loadInstance(inst);
   }
 
   function addComposeInstance() {
@@ -2345,6 +2394,7 @@ export function createMorphSystem({
     getOutlinerState,
     selectOutlinerKey,
     renameOutlinerKey,
+    deleteOutlinerKey,
     toggleMoveForKey,
     isMoveEnabled: () => moveEnabled,
     setMoveListener(fn) {

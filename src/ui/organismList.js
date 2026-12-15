@@ -106,7 +106,20 @@ export function createOrganismList({ morphSystem }) {
       move.setAttribute("aria-pressed", item.moving ? "true" : "false");
       move.addEventListener("click", () => morphSystem.toggleMoveForKey?.(item.key));
 
-      actions.append(pencil, move);
+      const remove = iconButton("trash-outline", "Delete");
+      const canDelete = state.items.length > 1;
+      remove.disabled = !canDelete;
+      if (!canDelete) remove.title = "Keep at least one organism";
+      remove.addEventListener("click", () => {
+        if (!canDelete) return;
+        const name = item.name || "organism";
+        const ok = window.confirm(`Delete “${name}”?`);
+        if (!ok) return;
+        editingKey = null;
+        morphSystem.deleteOutlinerKey?.(item.key);
+      });
+
+      actions.append(pencil, move, remove);
       row.append(icon("cube-outline"), label, actions);
       row.addEventListener("click", () => morphSystem.selectOutlinerKey?.(item.key));
       fragment.append(row);

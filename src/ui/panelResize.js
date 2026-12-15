@@ -2,6 +2,7 @@ const STORAGE_KEY = "resonant-torus-panel-sizes";
 
 const LIMITS = {
   toolsWidth: { min: 280, max: 720 },
+  outlinerWidth: { min: 180, max: 720 },
   acousticsHeight: { min: 120, minViewer: 160 },
 };
 
@@ -76,29 +77,44 @@ function beginDrag({ cursor, onMove, onEnd }) {
   window.addEventListener("pointercancel", end);
 }
 
-function setupWidthResize(handle, { onResize } = {}) {
-  const { min, max } = LIMITS.toolsWidth;
+function setupWidthResize(handle, {
+  cssVar = "--tools-width",
+  limits = LIMITS.toolsWidth,
+  direction = "leading",
+  storageKey = "toolsWidth",
+  onResize,
+} = {}) {
+  const { min, max } = limits;
 
   handle.addEventListener("pointerdown", (ev) => {
     if (ev.button !== 0) return;
     ev.preventDefault();
-    handle.setPointerCapture(ev.pointerId);
+    try {
+      handle.setPointerCapture(ev.pointerId);
+    } catch {
+      // Pointer capture needs a real pointer; the drag still tracks window moves.
+    }
     handle.classList.add("is-dragging");
 
     const startX = ev.clientX;
-    const startWidth = readPxVar("--tools-width");
+    const startWidth = readPxVar(cssVar);
 
     beginDrag({
       cursor: "ew-resize",
       onMove: (moveEv) => {
-        const next = Math.min(max, Math.max(min, startWidth + (startX - moveEv.clientX)));
-        setPxVar("--tools-width", next);
+        const delta = direction === "trailing" ? moveEv.clientX - startX : startX - moveEv.clientX;
+        const next = Math.min(max, Math.max(min, startWidth + delta));
+        setPxVar(cssVar, next);
         onResize?.();
       },
       onEnd: () => {
         handle.classList.remove("is-dragging");
-        handle.releasePointerCapture(ev.pointerId);
-        saveSizes({ ...loadSaved(), toolsWidth: readPxVar("--tools-width") });
+        try {
+          handle.releasePointerCapture(ev.pointerId);
+        } catch {
+          // Capture was never taken.
+        }
+        saveSizes({ ...loadSaved(), [storageKey]: readPxVar(cssVar) });
       },
     });
   });
@@ -215,6 +231,12 @@ export function initPanelResize({ onResize } = {}) {
   if (saved.toolsWidth) {
     setPxVar("--tools-width", Math.min(LIMITS.toolsWidth.max, Math.max(LIMITS.toolsWidth.min, saved.toolsWidth)));
   }
+  if (saved.outlinerWidth) {
+    setPxVar(
+      "--outliner-width",
+      Math.min(LIMITS.outlinerWidth.max, Math.max(LIMITS.outlinerWidth.min, saved.outlinerWidth))
+    );
+  }
   if (saved.acousticsHeight && !saved.acousticsCollapsed) {
     setPxVar("--acoustics-height", clampAcousticsHeight(saved.acousticsHeight));
   }
@@ -228,6 +250,16 @@ export function initPanelResize({ onResize } = {}) {
   });
 
   if (toolsHandle) setupWidthResize(toolsHandle, { onResize });
+  const outlinerHandle = document.getElementById("outliner-resize-handle");
+  if (outlinerHandle) {
+    setupWidthResize(outlinerHandle, {
+      cssVar: "--outliner-width",
+      limits: LIMITS.outlinerWidth,
+      direction: "trailing",
+      storageKey: "outlinerWidth",
+      onResize,
+    });
+  }
   if (acousticsHandle) {
     setupHeightResize(acousticsHandle, {
       onResize,

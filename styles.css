@@ -24,6 +24,7 @@
   --accent-dim: #3d5a6e;
   --resonance: #c4a882;
   --tools-width: 520px;
+  --outliner-width: 220px;
   --acoustics-height: 260px;
   --header-h: 44px;
   --cursor: url("./assets/cursor.svg") 4 4, auto;
@@ -80,7 +81,7 @@ textarea,
 }
 
 #app.has-outliner {
-  grid-template-columns: 220px minmax(0, 1fr) var(--tools-width);
+  grid-template-columns: var(--outliner-width) minmax(0, 1fr) var(--tools-width);
 }
 
 #outliner {
@@ -92,6 +93,7 @@ textarea,
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  position: relative;
 }
 
 #app.has-outliner #outliner {
@@ -196,6 +198,10 @@ textarea,
   color: var(--accent);
 }
 
+.outliner__icon-btn:disabled {
+  opacity: 0.35;
+}
+
 .outliner__rename {
   flex: 1;
   min-width: 0;
@@ -258,6 +264,12 @@ textarea,
   width: 6px;
   transform: translateX(-50%);
   cursor: ew-resize;
+}
+
+.panel-resize-handle--trailing {
+  left: auto;
+  right: 0;
+  transform: translateX(50%);
 }
 
 .panel-resize-handle--horizontal {
