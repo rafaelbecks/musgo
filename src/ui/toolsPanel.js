@@ -1453,6 +1453,7 @@ export function createToolsPanel({
     },
     applyEnvironment,
     setEnvironment,
+    applyFeatureFlag: () => morphUi?.applyFeatureFlag?.(),
     async loadOrganismFile(file, opts = {}) {
       await morphUiReady;
       return morphUi.loadOrganismFile(file, opts);

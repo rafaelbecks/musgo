@@ -131,6 +131,21 @@ export function createAppMenu({
           icon: "brush-outline",
           checked: () => actions.isSculptToolbar?.(),
         },
+        { type: "separator" },
+        {
+          id: "experimental",
+          label: "Experimental features",
+          type: "checkbox",
+          icon: "flask-outline",
+          checked: () => actions.isExperimental?.(),
+        },
+        {
+          id: "outputWindow",
+          label: "Output window",
+          type: "checkbox",
+          icon: "tv-outline",
+          checked: () => actions.isOutputWindow?.(),
+        },
       ],
     },
     {

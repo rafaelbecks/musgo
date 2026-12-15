@@ -14,6 +14,7 @@ import { createToolsPanel } from "./ui/toolsPanel.js";
 import { initPanelResize } from "./ui/panelResize.js";
 import { createCameraFocus } from "./scene/cameraFocus.js";
 import { morphParams } from "./morphogenesis/morphParams.js";
+import { loadFeatures, isExperimental, setExperimental, subscribeFeatures } from "./features.js";
 import {
   applyOrganismState,
   ensureOrganismDraftId,
@@ -40,6 +41,8 @@ import { createAppMenu } from "./ui/appMenu.js";
 import { createHistoryModal } from "./ui/historyModal.js";
 import { createFpsGraph } from "./ui/fpsGraph.js";
 import { createSculptToolbar } from "./ui/sculptToolbar.js";
+import { createOrganismList } from "./ui/organismList.js";
+import { createOutputWindow } from "./ui/outputWindow.js";
 import { createUnderwaterSystem } from "./underwater/underwaterSystem.js";
 import { modulationSystem } from "./modulation/modulationSystem.js";
 import { resolveModParam } from "./modulation/modulationTargets.js";
@@ -52,6 +55,11 @@ export async function bootApp({
   pendingImportSrc = null,
   pendingImportPrompt = false,
 } = {}) {
+  await loadFeatures();
+  if (!isExperimental() && morphParams.shape === "lenia") {
+    morphParams.shape = "torus";
+  }
+
   const loading = createLoading();
   const analysisLoading = createAnalysisLoading();
   const analysisLoadingEl = document.getElementById("analysis-loading");
@@ -69,13 +77,22 @@ export async function bootApp({
   const input = createInputSystem(sceneSystem.camera, sceneSystem.controls);
 
   const morphUiHooks = { refreshViewer: () => {} };
+  const sculptGate = {
+    isSculpting: () => false,
+    isVisible: () => false,
+  };
   const morphSystem = createMorphSystem({
     scene: sceneSystem.scene,
     params,
     loading,
+    camera: sceneSystem.camera,
+    domElement: sceneSystem.renderer.domElement,
+    controls: sceneSystem.controls,
+    sculptGate,
     onViewerChange: () => morphUiHooks.refreshViewer(),
   });
   focusHooks.getMesh = () => morphSystem.getAnalysisMesh();
+  createOrganismList({ morphSystem });
 
   setOrganismSculptHooks({
     getRevision: () => morphSystem.getSculptRevision(),
@@ -99,6 +116,8 @@ export async function bootApp({
     morphSystem,
     getMesh: () => morphSystem.getAnalysisMesh(),
   });
+  sculptGate.isSculpting = () => sculptToolbar.isSculpting();
+  sculptGate.isVisible = () => sculptToolbar.isVisible();
 
   let analysisTimer = null;
   let analysisJob = 0;
@@ -431,7 +450,12 @@ export async function bootApp({
   const fpsGraph = createFpsGraph(mount);
   const historyModal = createHistoryModal();
 
-  const appMenu = createAppMenu({
+  let appMenu = null;
+  const outputWindow = createOutputWindow({
+    onChange: () => appMenu?.refresh(),
+  });
+
+  appMenu = createAppMenu({
     actions: {
       new: () => toolsPanel.newOrganism(),
       open: () => toolsPanel.openOrganism(),
@@ -458,6 +482,8 @@ export async function bootApp({
       isAxes: () => params.showAxes,
       isFps: () => fpsGraph.isVisible(),
       isSculptToolbar: () => sculptToolbar.isVisible(),
+      isExperimental: () => isExperimental(),
+      isOutputWindow: () => outputWindow.isOpen(),
       wireframe: () => {
         params.wireframe = !params.wireframe;
         if (params.wireframe) {
@@ -483,7 +509,16 @@ export async function bootApp({
       },
       fps: () => fpsGraph.toggle(),
       sculptToolbar: () => sculptToolbar.toggle(),
+      experimental: () => setExperimental(!isExperimental()),
+      outputWindow: () => outputWindow.toggle(),
     },
+  });
+
+  subscribeFeatures(() => {
+    if (!isExperimental() && morphParams.shape === "lenia") morphParams.shape = "torus";
+    toolsPanel.applyFeatureFlag?.();
+    appMenu.refresh();
+    void morphSystem.sync();
   });
 
   subscribeOrganismHistory(() => appMenu.refresh());
@@ -629,7 +664,16 @@ export async function bootApp({
     async followOrganism(state) {
       applyOrganismState(state);
       await morphSystem.sync();
-      underwaterSystem?.refreshFromMorph?.();
+      sceneSystem.renderer.toneMappingExposure = params.exposure;
+      sceneSystem.scene.backgroundBlurriness = params.bgBlur;
+      sceneSystem.controls.autoRotate = params.autoRotate;
+      sceneSystem.controls.autoRotateSpeed = params.rotateSpeed;
+      sceneSystem.rebuildGrid();
+      sceneSystem.rebuildAxes();
+      await toolsPanel.applyEnvironment();
+      sceneSystem.light.intensity = params.lightIntensity;
+      sceneSystem.ambient.intensity = params.ambient;
+      underwaterSystem?.applyParams();
     },
     async openOrganismExternal(file, fileHandle = null) {
       try {
