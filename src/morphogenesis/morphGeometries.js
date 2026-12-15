@@ -10,9 +10,63 @@ import { createLeniaGeometry } from "./lenia/index.js";
 export function createMorphGeometry(shape, extent, params = morphParams) {
   const segments = Math.max(16, Math.floor(params.shapeSegments));
 
+  const size = extent * params.envelopeRadius;
+
   switch (shape) {
+    case "plane":
+      return new THREE.PlaneGeometry(size, size, segments, segments);
+
+    case "cube": {
+      const seg = Math.max(1, Math.floor(segments / 16));
+      return new THREE.BoxGeometry(size, size, size, seg, seg, seg);
+    }
+
+    case "circle":
+      return new THREE.CircleGeometry(
+        size * 0.5,
+        Math.max(3, Math.floor(params.circleVertices ?? 32))
+      );
+
+    case "uvSphere":
+      return new THREE.SphereGeometry(
+        size * 0.5,
+        segments,
+        Math.max(2, Math.floor(params.sphereRings ?? 16))
+      );
+
+    case "icosphere":
+      return new THREE.IcosahedronGeometry(
+        size * 0.5,
+        Math.max(0, Math.floor(params.icosphereDetail ?? 2))
+      );
+
+    case "cylinder": {
+      const radius = size * 0.5 * (params.cylinderRadius ?? 1);
+      const depth = size * (params.cylinderDepth ?? 2) * 0.5;
+      const radial = Math.max(3, Math.floor(params.cylinderVertices ?? 32));
+      const heightSeg = Math.max(1, Math.floor(segments / 16));
+      return new THREE.CylinderGeometry(radius, radius, depth, radial, heightSeg);
+    }
+
+    case "cone": {
+      const radiusBottom = size * 0.5 * (params.coneRadius1 ?? 1);
+      const radiusTop = size * 0.5 * (params.coneRadius2 ?? 0);
+      const depth = size * (params.coneDepth ?? 2) * 0.5;
+      const radial = Math.max(3, Math.floor(params.coneVertices ?? 32));
+      const heightSeg = Math.max(1, Math.floor(segments / 16));
+      return new THREE.CylinderGeometry(radiusTop, radiusBottom, depth, radial, heightSeg);
+    }
+
+    case "grid":
+      return new THREE.PlaneGeometry(
+        size,
+        size,
+        Math.max(1, Math.floor(params.gridSubdivX ?? 10)),
+        Math.max(1, Math.floor(params.gridSubdivY ?? 10))
+      );
+
     case "torus": {
-      const major = extent * params.envelopeRadius * 0.5;
+      const major = size * 0.5;
       const tube = major * params.torusTube;
       return new THREE.TorusGeometry(
         major,

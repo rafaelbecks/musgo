@@ -341,7 +341,9 @@ export function createSculptToolbar({
     btn.dataset.tool = tool.id;
     btn.setAttribute("aria-label", tool.label);
     btn.setAttribute("aria-pressed", tool.id === state.tool ? "true" : "false");
-    btn.innerHTML = `<img class="sculpt-toolbar__tool-icon" src="${tool.iconSrc}" alt="" aria-hidden="true" />`;
+    btn.innerHTML = tool.ionIcon
+      ? `<ion-icon class="sculpt-toolbar__tool-icon" name="${tool.ionIcon}" aria-hidden="true"></ion-icon>`
+      : `<img class="sculpt-toolbar__tool-icon" src="${tool.iconSrc}" alt="" aria-hidden="true" />`;
     btn.addEventListener("click", () => {
       hideTooltip();
       setTool(tool.id);
@@ -478,11 +480,18 @@ export function createSculptToolbar({
   symWrap.appendChild(symBtns);
   controlsPanel.appendChild(symWrap);
 
+  function showsBrush() {
+    return isSculpting();
+  }
+
   function syncControlStates() {
     const sculpting = isSculpting();
-    controlsPanel.hidden = !sculpting;
-    strengthSlider.setEnabled(sculpting && toolUsesStrength(state.tool));
+    const brush = showsBrush();
+    controlsPanel.hidden = !brush;
+    strengthSlider.setEnabled(brush && toolUsesStrength(state.tool));
+    detailSlider.setEnabled(sculpting);
     hint.hidden = !sculpting || !toolUsesNegative(state.tool);
+    symWrap.hidden = !sculpting;
   }
 
   function setTool(id) {
@@ -592,6 +601,7 @@ export function createSculptToolbar({
 
   return {
     isVisible: () => state.visible,
+    isSculpting: () => isSculpting(),
     setVisible,
     toggle() {
       setVisible(!state.visible);

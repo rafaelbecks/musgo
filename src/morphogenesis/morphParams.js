@@ -7,10 +7,23 @@ import {
   NOISE_TARGETS,
 } from "./dla/constants.js";
 import { LENIA_PRESET_IDS } from "./lenia/presets.js";
+import { isExperimental } from "../features.js";
 
-export const MORPH_SHAPES = [
+/** Blender mesh primitives Three.js can build, plus the existing torus knot. Suzanne is omitted. */
+export const SHAPE_PRIMITIVES = [
+  "plane",
+  "cube",
+  "circle",
+  "uvSphere",
+  "icosphere",
+  "cylinder",
+  "cone",
   "torus",
+  "grid",
   "torusknot",
+];
+
+export const SYSTEM_PRIMITIVES = [
   "catenoids",
   "gielis",
   "baschetLeaf",
@@ -20,17 +33,38 @@ export const MORPH_SHAPES = [
   "model",
 ];
 
+export const MORPH_SHAPES = [...SHAPE_PRIMITIVES, ...SYSTEM_PRIMITIVES];
+
+export const SHAPE_CATEGORY = Object.fromEntries([
+  ...SHAPE_PRIMITIVES.map((id) => [id, "shapes"]),
+  ...SYSTEM_PRIMITIVES.map((id) => [id, "systems"]),
+]);
+
 export const SHAPE_LABELS = {
+  plane: "plane",
+  cube: "cube",
+  circle: "circle",
+  uvSphere: "UV sphere",
+  icosphere: "icosphere",
+  cylinder: "cylinder",
+  cone: "cone",
   torus: "torus",
+  grid: "grid",
   torusknot: "torus knot",
   catenoids: "catenoids",
   gielis: "Gielis superformula",
   baschetLeaf: "Baschet leaf",
   lsystem: "L-system organism",
   dla: "DLA (moss / coral)",
-  lenia: "Lenia creature (experimental)",
+  lenia: "Lenia creature",
   model: "model collection",
 };
+
+export function shapesInCategory(category, { experimental = isExperimental() } = {}) {
+  const list = category === "systems" ? SYSTEM_PRIMITIVES : SHAPE_PRIMITIVES;
+  if (experimental) return list.slice();
+  return list.filter((id) => id !== "lenia");
+}
 
 export const morphParams = {
   shape: "torus",
@@ -39,6 +73,18 @@ export const morphParams = {
   shapeSegments: 128,
   envelopeRadius: 1,
   torusTube: 0.35,
+  circleVertices: 32,
+  sphereRings: 16,
+  icosphereDetail: 2,
+  cylinderRadius: 1,
+  cylinderDepth: 2,
+  cylinderVertices: 32,
+  coneRadius1: 1,
+  coneRadius2: 0,
+  coneDepth: 2,
+  coneVertices: 32,
+  gridSubdivX: 10,
+  gridSubdivY: 10,
   torusKnotRadius: 1,
   torusKnotTube: 0.35,
   torusKnotTubularSegments: 512,
@@ -179,13 +225,31 @@ export function clampMorphParams() {
   if (morphParams.shape === "lopezros") {
     morphParams.shape = "catenoids";
   }
+  if (!isExperimental() && morphParams.shape === "lenia") {
+    morphParams.shape = "torus";
+  }
   if (!MORPH_SHAPES.includes(morphParams.shape)) {
-    morphParams.shape = MORPH_SHAPES[0];
+    morphParams.shape = "torus";
   }
   migrateLegacyCatenoidParams();
   morphParams.noiseOctaves = Math.max(1, Math.min(5, Math.round(morphParams.noiseOctaves)));
   morphParams.torusKnotP = Math.max(1, Math.round(morphParams.torusKnotP));
   morphParams.torusKnotQ = Math.max(1, Math.round(morphParams.torusKnotQ));
+  morphParams.circleVertices = Math.max(3, Math.min(128, Math.round(morphParams.circleVertices)));
+  morphParams.sphereRings = Math.max(2, Math.min(64, Math.round(morphParams.sphereRings)));
+  morphParams.icosphereDetail = Math.max(0, Math.min(5, Math.round(morphParams.icosphereDetail)));
+  morphParams.cylinderRadius = Math.max(0.05, Math.min(3, morphParams.cylinderRadius));
+  morphParams.cylinderDepth = Math.max(0.05, Math.min(6, morphParams.cylinderDepth));
+  morphParams.cylinderVertices = Math.max(
+    3,
+    Math.min(128, Math.round(morphParams.cylinderVertices))
+  );
+  morphParams.coneRadius1 = Math.max(0.05, Math.min(3, morphParams.coneRadius1));
+  morphParams.coneRadius2 = Math.max(0, Math.min(3, morphParams.coneRadius2));
+  morphParams.coneDepth = Math.max(0.05, Math.min(6, morphParams.coneDepth));
+  morphParams.coneVertices = Math.max(3, Math.min(128, Math.round(morphParams.coneVertices)));
+  morphParams.gridSubdivX = Math.max(1, Math.min(128, Math.round(morphParams.gridSubdivX)));
+  morphParams.gridSubdivY = Math.max(1, Math.min(128, Math.round(morphParams.gridSubdivY)));
   if (!["catenoid", "stacked"].includes(morphParams.catenoidMode)) {
     morphParams.catenoidMode =
       morphParams.catenoidMode === "stacked catenoids" ? "stacked" : "catenoid";

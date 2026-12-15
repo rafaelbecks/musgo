@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { OBJExporter } from "three/addons/exporters/OBJExporter.js";
 import { STLExporter } from "three/addons/exporters/STLExporter.js";
@@ -8,7 +9,22 @@ import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { USDLoader } from "three/addons/loaders/USDLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { morphParams } from "./morphParams.js";
+import {
+  morphParams,
+  clampMorphParams,
+  DEFAULT_MORPH_PARAMS,
+  MORPH_PARAM_KEYS,
+  SHAPE_LABELS,
+} from "./morphParams.js";
+import { isExperimental } from "../features.js";
+import {
+  sceneState,
+  clampSceneState,
+  layoutCopyPositions,
+  createSceneInstance,
+  snapshotMorphParams,
+} from "./sceneMode.js";
+import { setOrganismSceneHooks, syncOrganismDirty } from "./organismState.js";
 import { createMorphGeometry, getMorphSide } from "./morphGeometries.js";
 import {
   applyNoiseDeform,
@@ -35,6 +51,18 @@ const EXPORT_PARAM_KEYS = [
   "shapeSegments",
   "envelopeRadius",
   "torusTube",
+  "circleVertices",
+  "sphereRings",
+  "icosphereDetail",
+  "cylinderRadius",
+  "cylinderDepth",
+  "cylinderVertices",
+  "coneRadius1",
+  "coneRadius2",
+  "coneDepth",
+  "coneVertices",
+  "gridSubdivX",
+  "gridSubdivY",
   "torusKnotRadius",
   "torusKnotTube",
   "torusKnotTubularSegments",
@@ -374,8 +402,33 @@ function ensureGeometryUVs(geometry) {
   geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
 }
 
-export function createMorphSystem({ scene, params: viewerParams, onViewerChange, loading } = {}) {
+export function createMorphSystem({
+  scene,
+  params: viewerParams,
+  onViewerChange,
+  loading,
+  camera = null,
+  domElement = null,
+  controls = null,
+  sculptGate = null,
+} = {}) {
   let mesh = null;
+  let loadedInstanceId = null;
+  let onSceneChange = null;
+  let gizmoDragging = false;
+  let moveEnabled = false;
+  let selectedCopyIndex = 0;
+  let selectionActive = true;
+  let outlinerKey = "";
+  let outlinerListener = null;
+  let arrayPlacement = null;
+  let arrayLayoutKey = "";
+  const arrayCopies = [];
+  const sideMeshes = new Map();
+  const pointer = new THREE.Vector2();
+  const raycaster = new THREE.Raycaster();
+  const outputSurface =
+    typeof document !== "undefined" && document.body.classList.contains("is-output");
   let builtKey = null;
   let noiseMix = 0;
   let elapsed = 0;
@@ -394,8 +447,11 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
 
   let customTexture = null;
   let customTextureObjectUrl = null;
-  /** @type {{ format: string, fileName: string, mime: string, data: ArrayBuffer } | null} */
+  /** @type {{ format: string, fileName: string, mime: string, data: ArrayBuffer, serial: number } | null} */
   let customTextureSource = null;
+  let textureSerial = 1;
+  /** Per compose instance, so one organism's image does not replace another's. */
+  const instanceTextures = new Map();
   const textureLoader = new THREE.TextureLoader();
 
   function disposeCustomTexture() {
@@ -411,23 +467,18 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
     morphParams.customTextureFileName = "";
   }
 
-  function applyCustomTextureSettings(texture) {
-    const wrapMode = morphParams.customTextureWrap;
+  function applyCustomTextureSettings(texture, params = morphParams) {
+    if (!texture) return;
+    const wrapMode = params.customTextureWrap;
     const wrap =
       wrapMode === "clamp" || wrapMode === "clamp to edge"
         ? THREE.ClampToEdgeWrapping
         : THREE.RepeatWrapping;
     texture.wrapS = wrap;
     texture.wrapT = wrap;
-    texture.repeat.set(
-      morphParams.customTextureRepeatU,
-      morphParams.customTextureRepeatV
-    );
-    texture.offset.set(
-      morphParams.customTextureOffsetU,
-      morphParams.customTextureOffsetV
-    );
-    texture.rotation = THREE.MathUtils.degToRad(morphParams.customTextureRotation);
+    texture.repeat.set(params.customTextureRepeatU, params.customTextureRepeatV);
+    texture.offset.set(params.customTextureOffsetU, params.customTextureOffsetV);
+    texture.rotation = THREE.MathUtils.degToRad(params.customTextureRotation);
     texture.center.set(0.5, 0.5);
     texture.needsUpdate = true;
   }
@@ -500,7 +551,7 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
     const format = imageFileFormat(file);
     const fileName = file.name || "image";
     const mime = file.type || mimeFromImageFormat(format, fileName);
-    customTextureSource = { format, fileName, mime, data };
+    customTextureSource = { format, fileName, mime, data, serial: ++textureSerial };
 
     const blob = new Blob([data], { type: mime || "application/octet-stream" });
     const objectUrl = URL.createObjectURL(blob);
@@ -588,97 +639,103 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
     }
   }
 
-  function applyMaterialState(material) {
+  function glassNormalTexture(material, params) {
+    if (params === morphParams) return normalMapTexture;
+    let clone = material.userData.glassNormal;
+    if (!clone) {
+      clone = normalMapTexture.clone();
+      clone.colorSpace = normalMapTexture.colorSpace;
+      clone.wrapS = THREE.RepeatWrapping;
+      clone.wrapT = THREE.RepeatWrapping;
+      clone.needsUpdate = true;
+      material.userData.glassNormal = clone;
+    }
+    return clone;
+  }
+
+  function applyMaterialState(material, params = morphParams, mapTexture = customTexture, modelSlots = undefined) {
+    const slots = modelSlots === undefined ? activeModelTextureSlots : modelSlots;
     if (Array.isArray(material)) {
       for (let i = 0; i < material.length; i++) {
-        applyMaterialStateSingle(material[i], activeModelTextureSlots?.[i] ?? null);
+        applyMaterialStateSingle(material[i], slots?.[i] ?? null, params, mapTexture);
       }
       return;
     }
     const slot =
-      activeModelTextureSlots?.[0] ??
+      slots?.[0] ??
       (material.map || material.normalMap ? extractMaterialTextures(material) : null);
-    applyMaterialStateSingle(material, slot);
+    applyMaterialStateSingle(material, slot, params, mapTexture);
   }
 
-  function applyMaterialStateSingle(material, modelSlot) {
-    const glass = morphParams.glassEnabled;
-    const isModel = morphParams.shape === "model";
-    const hasCustom = morphParams.customTextureEnabled && customTexture;
-    const role = morphParams.customTextureRole;
+  function applyMaterialStateSingle(material, modelSlot, params = morphParams, mapTexture = customTexture) {
+    const glass = params.glassEnabled;
+    const isModel = params.shape === "model";
+    const hasCustom = params.customTextureEnabled && mapTexture;
+    const role = params.customTextureRole;
     const roleIsColor =
       role === "color" || role === "color map" || role === "color+normal" || role === "color + normal";
     const roleIsNormal =
       role === "normal" || role === "normal map" || role === "color+normal" || role === "color + normal";
     const useCustomColor =
-      hasCustom && morphParams.customTextureIntensity > 0 && roleIsColor;
+      hasCustom && params.customTextureIntensity > 0 && roleIsColor;
     const useCustomNormal = hasCustom && roleIsNormal;
     const useModelColor =
       isModel &&
-      morphParams.modelUseOriginalTexture &&
+      params.modelUseOriginalTexture &&
       modelSlot?.map &&
-      morphParams.modelTextureIntensity > 0 &&
+      params.modelTextureIntensity > 0 &&
       !useCustomColor;
     const useModelNormal =
       isModel &&
-      morphParams.modelUseOriginalTexture &&
+      params.modelUseOriginalTexture &&
       modelSlot?.normalMap &&
       !useCustomNormal;
     const surfaceMix = useCustomColor
-      ? morphParams.customTextureIntensity
+      ? params.customTextureIntensity
       : useModelColor
-        ? morphParams.modelTextureIntensity
+        ? params.modelTextureIntensity
         : 0;
     const hasSurfaceMap = useCustomColor || useModelColor;
 
-    material.side = getMorphSide(morphParams.side);
+    material.side = getMorphSide(params.side);
     material.wireframe = viewerParams.wireframe;
 
-    _surfaceTint.set(morphParams.color);
+    _surfaceTint.set(params.color);
     _surfaceTint.lerp(new THREE.Color(0xffffff), surfaceMix);
     material.color.copy(_surfaceTint);
 
     if (glass) {
-      material.metalness = morphParams.glassMetalness;
-      material.roughness = morphParams.glassRoughness;
+      material.metalness = params.glassMetalness;
+      material.roughness = params.glassRoughness;
       material.transmission = hasSurfaceMap
         ? THREE.MathUtils.lerp(
-            morphParams.glassTransmission,
-            Math.min(morphParams.glassTransmission, 0.15),
+            params.glassTransmission,
+            Math.min(params.glassTransmission, 0.15),
             surfaceMix
           )
-        : morphParams.glassTransmission;
-      material.ior = morphParams.glassIor;
-      material.thickness = morphParams.glassThickness;
-      material.envMapIntensity = morphParams.glassEnvMapIntensity;
-      material.clearcoat = morphParams.glassClearcoat;
-      material.clearcoatRoughness = morphParams.glassClearcoatRoughness;
-      material.transparent = morphParams.glassTransparent;
+        : params.glassTransmission;
+      material.ior = params.glassIor;
+      material.thickness = params.glassThickness;
+      material.envMapIntensity = params.glassEnvMapIntensity;
+      material.clearcoat = params.glassClearcoat;
+      material.clearcoatRoughness = params.glassClearcoatRoughness;
+      material.transparent = params.glassTransparent;
       const normalTex = useCustomNormal
-        ? customTexture
+        ? mapTexture
         : useModelNormal
           ? modelSlot.normalMap
-          : normalMapTexture;
+          : glassNormalTexture(material, params);
       if (useCustomNormal) {
-        normalTex.repeat.set(
-          morphParams.customTextureRepeatU,
-          morphParams.customTextureRepeatV
-        );
+        normalTex.repeat.set(params.customTextureRepeatU, params.customTextureRepeatV);
       } else if (!useModelNormal) {
-        normalTex.repeat.set(
-          morphParams.glassNormalRepeat,
-          morphParams.glassNormalRepeat
-        );
+        normalTex.repeat.set(params.glassNormalRepeat, params.glassNormalRepeat);
       }
       material.normalMap = normalTex;
       material.clearcoatNormalMap = normalTex;
-      material.normalScale.set(
-        morphParams.glassNormalScale,
-        morphParams.glassNormalScale
-      );
+      material.normalScale.set(params.glassNormalScale, params.glassNormalScale);
       material.clearcoatNormalScale.set(
-        morphParams.glassClearcoatNormalScale,
-        morphParams.glassClearcoatNormalScale
+        params.glassClearcoatNormalScale,
+        params.glassClearcoatNormalScale
       );
     } else {
       material.metalness = viewerParams.metalness;
@@ -691,11 +748,8 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
       material.clearcoatRoughness = 0;
       material.transparent = false;
       if (useCustomNormal) {
-        material.normalMap = customTexture;
-        material.normalScale.set(
-          morphParams.glassNormalScale || 1,
-          morphParams.glassNormalScale || 1
-        );
+        material.normalMap = mapTexture;
+        material.normalScale.set(params.glassNormalScale || 1, params.glassNormalScale || 1);
       } else if (useModelNormal) {
         material.normalMap = modelSlot.normalMap;
         material.normalScale.set(1, 1);
@@ -708,8 +762,8 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
     }
 
     if (useCustomColor) {
-      material.map = customTexture;
-      customTexture.colorSpace = THREE.SRGBColorSpace;
+      material.map = mapTexture;
+      mapTexture.colorSpace = THREE.SRGBColorSpace;
     } else if (useModelColor) {
       material.map = modelSlot.map;
       if (modelSlot.map) {
@@ -1047,17 +1101,813 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
     builtKey = key;
   }
 
-  function updateTransform() {
-    if (!mesh) return;
-    mesh.rotation.set(
-      morphParams.rotationX,
-      morphParams.rotationY,
-      morphParams.rotationZ
-    );
-    mesh.position.set(0, 0, 0);
+  function sceneLive() {
+    return isExperimental() && sceneState.enabled;
   }
 
+  function usingArray() {
+    return sceneLive() && sceneState.mode === "array";
+  }
+
+  function usingCompose() {
+    return sceneLive() && sceneState.mode === "compose";
+  }
+
+  function instanceById(id) {
+    return sceneState.instances.find((item) => item.id === id) || null;
+  }
+
+  function disposeInstanceTexture(id) {
+    const entry = instanceTextures.get(id);
+    if (!entry) return;
+    entry.texture?.dispose();
+    instanceTextures.delete(id);
+  }
+
+  function cloneLiveTexture() {
+    if (!customTexture) return null;
+    const clone = customTexture.clone();
+    clone.colorSpace = customTexture.colorSpace;
+    clone.needsUpdate = true;
+    return clone;
+  }
+
+  function commitActiveInstance() {
+    if (sceneState.mode !== "compose") return;
+    const inst = instanceById(loadedInstanceId);
+    if (!inst) return;
+    inst.params = snapshotMorphParams(morphParams);
+    if (mesh) inst.position = [mesh.position.x, mesh.position.y, mesh.position.z];
+    if (morphParams.customTextureEnabled && customTextureSource && customTexture) {
+      inst.textureSerial = customTextureSource.serial;
+      const prev = instanceTextures.get(inst.id);
+      if (!prev || prev.serial !== customTextureSource.serial) {
+        prev?.texture?.dispose();
+        const texture = cloneLiveTexture();
+        applyCustomTextureSettings(texture, inst.params);
+        instanceTextures.set(inst.id, {
+          serial: customTextureSource.serial,
+          source: customTextureSource,
+          texture,
+        });
+      } else if (prev.texture) {
+        applyCustomTextureSettings(prev.texture, inst.params);
+        prev.source = customTextureSource;
+      }
+    } else {
+      inst.textureSerial = 0;
+      disposeInstanceTexture(inst.id);
+    }
+  }
+
+  function textureEntryFor(inst) {
+    return instanceTextures.get(inst?.id) || null;
+  }
+
+  async function decodeTexture(source) {
+    const blob = new Blob([source.data], { type: source.mime || "application/octet-stream" });
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const texture = await new Promise((resolve, reject) => {
+        textureLoader.load(objectUrl, resolve, undefined, reject);
+      });
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.needsUpdate = true;
+      return texture;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  async function loadCustomTextureFromSource(source) {
+    if (customTexture) {
+      customTexture.dispose();
+      customTexture = null;
+    }
+    if (customTextureObjectUrl) {
+      URL.revokeObjectURL(customTextureObjectUrl);
+      customTextureObjectUrl = null;
+    }
+    customTextureSource = source;
+    const texture = await decodeTexture(source);
+    applyCustomTextureSettings(texture);
+    customTexture = texture;
+    morphParams.customTextureEnabled = true;
+    morphParams.customTextureFileName = source.fileName || "";
+    if (mesh) applyMaterialState(mesh.material);
+    return texture;
+  }
+
+  async function adoptInstanceTexture(inst) {
+    const entry = textureEntryFor(inst);
+    if (!inst?.params?.customTextureEnabled || !entry?.source?.data) {
+      if (customTexture || morphParams.customTextureEnabled) clearCustomTexture();
+      return;
+    }
+    if (customTextureSource?.serial === entry.serial && customTexture) {
+      applyCustomTextureSettings(customTexture, inst.params);
+      if (mesh) applyMaterialState(mesh.material);
+      return;
+    }
+    await loadCustomTextureFromSource(entry.source);
+  }
+
+  function resetInstanceTextures() {
+    for (const id of instanceTextures.keys()) disposeInstanceTexture(id);
+  }
+
+  async function prepareInstanceTextures() {
+    const jobs = [];
+    for (const [id, entry] of instanceTextures) {
+      if (entry.texture || !entry.source?.data) continue;
+      jobs.push(
+        decodeTexture(entry.source).then((texture) => {
+          const inst = instanceById(id);
+          applyCustomTextureSettings(texture, inst?.params || morphParams);
+          entry.texture = texture;
+        })
+      );
+    }
+    await Promise.all(jobs);
+    if (!customTexture || !customTextureSource) return;
+    for (const inst of sceneState.instances) {
+      if (inst.id === loadedInstanceId) continue;
+      if (!inst.params?.customTextureEnabled) continue;
+      if (instanceTextures.has(inst.id)) continue;
+      const source = {
+        ...customTextureSource,
+        data: customTextureSource.data.slice(0),
+        serial: ++textureSerial,
+      };
+      const texture = cloneLiveTexture();
+      if (!texture) continue;
+      applyCustomTextureSettings(texture, inst.params);
+      inst.textureSerial = source.serial;
+      instanceTextures.set(inst.id, { serial: source.serial, source, texture });
+    }
+    const active = instanceById(loadedInstanceId);
+    if (active && !instanceTextures.has(active.id) && morphParams.customTextureEnabled) {
+      commitActiveInstance();
+    }
+  }
+
+  function attachInstanceTextures(scene) {
+    if (!scene?.instances) return;
+    for (const inst of scene.instances) {
+      const entry = instanceTextures.get(inst.id);
+      if (!entry?.source?.data) continue;
+      inst.texture = {
+        format: entry.source.format,
+        fileName: entry.source.fileName,
+        mime: entry.source.mime,
+        encoding: "base64",
+        serial: entry.serial,
+        data: arrayBufferToBase64(entry.source.data),
+      };
+    }
+  }
+
+  function hydrateInstanceTextures(scene) {
+    resetInstanceTextures();
+    if (!scene?.instances) return;
+    for (const raw of scene.instances) {
+      if (!raw?.id || !raw.texture?.data) continue;
+      const data =
+        raw.texture.encoding === "base64" ? base64ToArrayBuffer(raw.texture.data) : raw.texture.data;
+      const serial = Number(raw.texture.serial) || ++textureSerial;
+      if (serial > textureSerial) textureSerial = serial;
+      instanceTextures.set(raw.id, {
+        serial,
+        source: {
+          format: raw.texture.format || "image",
+          fileName: raw.texture.fileName || "image",
+          mime: raw.texture.mime || "application/octet-stream",
+          data,
+          serial,
+        },
+        texture: null,
+      });
+    }
+  }
+
+  function applySnapshot(params) {
+    const source = params || {};
+    for (const key of MORPH_PARAM_KEYS) {
+      morphParams[key] =
+        source[key] !== undefined ? source[key] : DEFAULT_MORPH_PARAMS[key];
+    }
+    clampMorphParams();
+  }
+
+  function ensureComposeInstances() {
+    clampSceneState();
+    if (!sceneState.instances.length) {
+      const inst = createSceneInstance({
+        name: "organism 1",
+        position: [0, 0, 0],
+        params: morphParams,
+      });
+      sceneState.instances.push(inst);
+      sceneState.activeId = inst.id;
+      loadedInstanceId = inst.id;
+      return;
+    }
+    if (!instanceById(sceneState.activeId)) {
+      sceneState.activeId = sceneState.instances[0].id;
+    }
+    if (!instanceById(loadedInstanceId)) {
+      loadedInstanceId = sceneState.activeId;
+    }
+  }
+
+  function mergedParams(params) {
+    return { ...DEFAULT_MORPH_PARAMS, ...params };
+  }
+
+  function instanceGeometryKey(params) {
+    const merged = mergedParams(params);
+    return GEOMETRY_PARAM_KEYS.map((key) => merged[key]).join("|");
+  }
+
+  function geometryForParams(params) {
+    const merged = mergedParams(params);
+    if (merged.shape === "model") {
+      const cached = modelAssetCache.get(merged.modelFile || morphParams.modelFile);
+      if (cached?.geometry) {
+        return fitModelGeometry(
+          cached.geometry.clone(),
+          merged.extent,
+          merged.envelopeRadius
+        );
+      }
+    }
+    if (merged.shape === "lenia") {
+      return createLeniaGeometry(merged.extent, merged);
+    }
+    return createMorphGeometry(merged.shape, merged.extent, merged);
+  }
+
+  function clearArrayCopies() {
+    while (arrayCopies.length) scene.remove(arrayCopies.pop());
+  }
+
+  function disposeMaterialTree(material) {
+    const mats = Array.isArray(material) ? material : [material];
+    for (const mat of mats) {
+      if (!mat) continue;
+      mat.userData?.glassNormal?.dispose();
+      mat.dispose();
+    }
+  }
+
+  function clearSideMeshes() {
+    for (const obj of sideMeshes.values()) {
+      scene.remove(obj);
+      obj.geometry?.dispose();
+      disposeMaterialTree(obj.material);
+    }
+    sideMeshes.clear();
+  }
+
+  function refreshSideMeshes() {
+    if (!usingCompose()) {
+      clearSideMeshes();
+      return;
+    }
+    const keep = new Set();
+    for (const inst of sceneState.instances) {
+      if (inst.id === loadedInstanceId) {
+        const stale = sideMeshes.get(inst.id);
+        if (stale) {
+          scene.remove(stale);
+          stale.geometry?.dispose();
+          disposeMaterialTree(stale.material);
+          sideMeshes.delete(inst.id);
+        }
+        continue;
+      }
+      keep.add(inst.id);
+      const key = instanceGeometryKey(inst.params);
+      let obj = sideMeshes.get(inst.id);
+      const merged = mergedParams(inst.params);
+      if (!obj || obj.userData.key !== key) {
+        if (obj) {
+          scene.remove(obj);
+          obj.geometry?.dispose();
+          disposeMaterialTree(obj.material);
+        }
+        const geometry = geometryForParams(inst.params);
+        ensureGeometryUVs(geometry);
+        captureBaseGeometry(geometry);
+        applyNoiseDeform(geometry, merged, merged.noiseEnabled ? 1 : 0, 0);
+        const cached = merged.shape === "model" ? modelAssetCache.get(merged.modelFile || "") : null;
+        const materials = cached?.materials?.length
+          ? cached.materials.map((mat) => mat.clone())
+          : new THREE.MeshPhysicalMaterial();
+        obj = new THREE.Mesh(geometry, materials);
+        obj.userData.instanceId = inst.id;
+        obj.userData.key = key;
+        obj.userData.musgoOrganism = true;
+        scene.add(obj);
+        sideMeshes.set(inst.id, obj);
+      }
+      const entry = textureEntryFor(inst);
+      const modelSlots =
+        merged.shape === "model" ? modelAssetCache.get(merged.modelFile || "")?.textureSlots : null;
+      applyMaterialState(obj.material, merged, entry?.texture || null, modelSlots || null);
+      obj.position.set(inst.position[0], inst.position[1], inst.position[2]);
+      obj.rotation.set(merged.rotationX || 0, merged.rotationY || 0, merged.rotationZ || 0);
+      obj.scale.set(1, 1, 1);
+      obj.visible = true;
+    }
+    for (const [id, obj] of sideMeshes) {
+      if (keep.has(id)) continue;
+      scene.remove(obj);
+      obj.geometry?.dispose();
+      disposeMaterialTree(obj.material);
+      sideMeshes.delete(id);
+    }
+  }
+
+  function arrayLayoutSignature() {
+    return `${sceneState.layout}|${sceneState.count}|${sceneState.proximity}|${sceneState.range}`;
+  }
+
+  function refreshArrayCopies() {
+    if (!usingArray() || !mesh) {
+      clearArrayCopies();
+      arrayPlacement = null;
+      return;
+    }
+    clampSceneState();
+    const signature = arrayLayoutSignature();
+    if (signature !== arrayLayoutKey) {
+      arrayLayoutKey = signature;
+      arrayPlacement = null;
+    }
+    const positions = layoutCopyPositions(sceneState);
+    const extras = Math.max(0, positions.length - 1);
+    while (arrayCopies.length < extras) {
+      const copy = new THREE.Mesh(mesh.geometry, mesh.material);
+      copy.userData.musgoOrganism = true;
+      scene.add(copy);
+      arrayCopies.push(copy);
+    }
+    while (arrayCopies.length > extras) scene.remove(arrayCopies.pop());
+    if (selectedCopyIndex > extras) selectedCopyIndex = 0;
+    const scale = sceneState.scale;
+    const place = (obj, pos, index) => {
+      const parked = arrayPlacement?.[index];
+      const at = parked || pos;
+      if (!(gizmoDragging && transformControl?.object === obj)) {
+        obj.position.set(at[0], at[1], at[2]);
+      }
+      obj.rotation.set(morphParams.rotationX, morphParams.rotationY, morphParams.rotationZ);
+      obj.scale.set(scale, scale, scale);
+      obj.visible = true;
+      obj.geometry = mesh.geometry;
+      obj.material = mesh.material;
+      obj.userData.musgoOrganism = true;
+      obj.userData.copyIndex = index;
+    };
+    place(mesh, positions[0] || [0, 0, 0], 0);
+    arrayCopies.forEach((copy, index) => place(copy, positions[index + 1], index + 1));
+  }
+
+  function moveTarget() {
+    if (!selectionActive || !sceneLive() || !mesh) return null;
+    if (usingCompose()) return mesh;
+    if (usingArray()) {
+      if (selectedCopyIndex <= 0) return mesh;
+      return arrayCopies[selectedCopyIndex - 1] || mesh;
+    }
+    return null;
+  }
+
+  function syncSelectionHelper() {
+    if (!selectionHelper) return;
+    const target = moveTarget();
+    if (!target) {
+      selectionHelper.visible = false;
+      return;
+    }
+    selectionHelper.setFromObject(target);
+    selectionHelper.visible = true;
+  }
+
+  function syncGizmo() {
+    syncOutliner();
+    if (!transformControl) return;
+    const blocked = Boolean(sculptGate?.isVisible?.() && sculptGate?.isSculpting?.());
+    const target = moveTarget();
+    const allow = moveEnabled && !!target && !blocked;
+    const helper = transformControl.getHelper();
+    helper.visible = allow;
+    transformControl.enabled = allow;
+    if (allow) {
+      if (transformControl.object !== target) transformControl.attach(target);
+    } else if (transformControl.object) {
+      transformControl.detach();
+    }
+    syncSelectionHelper();
+  }
+
+  let moveListener = null;
+
+  function setMoveEnabled(on) {
+    moveEnabled = Boolean(on) && sceneLive();
+    moveListener?.(moveEnabled);
+    syncGizmo();
+  }
+
+  function autoOrganismName(shape, seen) {
+    const base = SHAPE_LABELS[shape] || shape || "organism";
+    const count = seen.get(base) || 0;
+    seen.set(base, count + 1);
+    return count ? `${base}.${String(count).padStart(3, "0")}` : base;
+  }
+
+  function composeDisplayName(inst, seen) {
+    if (inst?.nameCustom && inst.name) return inst.name;
+    const shape = inst?.id === loadedInstanceId ? morphParams.shape : inst?.params?.shape;
+    return autoOrganismName(shape, seen);
+  }
+
+  function copyDisplayName(index, seen) {
+    const custom = sceneState.copyNames?.[index];
+    if (typeof custom === "string" && custom.trim()) return custom.trim();
+    return autoOrganismName(morphParams.shape, seen);
+  }
+
+  function composeNameMap() {
+    const seen = new Map();
+    const names = new Map();
+    for (const inst of sceneState.instances) {
+      names.set(inst.id, composeDisplayName(inst, seen));
+    }
+    return names;
+  }
+
+  function outlinerSignature() {
+    if (!sceneLive()) return "off";
+    const move = moveEnabled ? 1 : 0;
+    const selected = selectionActive ? 1 : 0;
+    if (usingArray()) {
+      const names = (sceneState.copyNames || []).join("\u001f");
+      return `array|${morphParams.shape}|${sceneState.count}|${selectedCopyIndex}|${selected}|${move}|${names}`;
+    }
+    const seen = new Map();
+    const rows = sceneState.instances
+      .map((inst) => {
+        const shape = inst.id === loadedInstanceId ? morphParams.shape : inst.params?.shape;
+        return `${inst.id}:${shape || ""}:${inst.textureSerial || 0}:${composeDisplayName(inst, seen)}`;
+      })
+      .join(",");
+    return `compose|${rows}|${loadedInstanceId || ""}|${selected}|${move}`;
+  }
+
+  function syncOutliner() {
+    const key = outlinerSignature();
+    if (key === outlinerKey) return;
+    outlinerKey = key;
+    outlinerListener?.();
+  }
+
+  function getOutlinerState() {
+    if (!sceneLive()) return { visible: false, items: [] };
+    if (usingArray()) {
+      const seen = new Map();
+      return {
+        visible: true,
+        items: Array.from({ length: sceneState.count }, (_, index) => {
+          const selected = selectionActive && index === selectedCopyIndex;
+          return {
+            key: `copy:${index}`,
+            shape: morphParams.shape,
+            name: copyDisplayName(index, seen),
+            selected,
+            moving: moveEnabled && selected,
+          };
+        }),
+      };
+    }
+    const names = composeNameMap();
+    return {
+      visible: true,
+      items: sceneState.instances.map((inst) => {
+        const selected = selectionActive && inst.id === (loadedInstanceId || sceneState.activeId);
+        return {
+          key: inst.id,
+          shape: inst.id === loadedInstanceId ? morphParams.shape : inst.params?.shape,
+          name: names.get(inst.id),
+          selected,
+          moving: moveEnabled && selected,
+        };
+      }),
+    };
+  }
+
+  function selectOutlinerKey(key) {
+    if (typeof key !== "string" || !sceneLive()) return;
+    selectionActive = true;
+    if (key.startsWith("copy:")) {
+      if (!usingArray()) return;
+      const index = Number(key.slice(5));
+      if (!Number.isInteger(index) || index < 0 || index >= sceneState.count) return;
+      selectedCopyIndex = index;
+      syncGizmo();
+      return;
+    }
+    void activateInstance(key);
+  }
+
+  function renameOutlinerKey(key, name) {
+    const next = String(name || "").trim().slice(0, 80);
+    if (!next || typeof key !== "string" || !sceneLive()) return;
+    if (key.startsWith("copy:")) {
+      if (!usingArray()) return;
+      const index = Number(key.slice(5));
+      if (!Number.isInteger(index) || index < 0 || index >= sceneState.count) return;
+      if (!Array.isArray(sceneState.copyNames)) sceneState.copyNames = [];
+      sceneState.copyNames[index] = next;
+    } else {
+      const inst = instanceById(key);
+      if (!inst) return;
+      inst.name = next;
+      inst.nameCustom = true;
+    }
+    outlinerKey = "";
+    syncOutliner();
+    syncOrganismDirty();
+  }
+
+  function toggleMoveForKey(key) {
+    if (typeof key !== "string" || !sceneLive()) return;
+    const item = getOutlinerState().items.find((row) => row.key === key);
+    const turnOff = Boolean(item?.moving);
+    selectOutlinerKey(key);
+    setMoveEnabled(!turnOff);
+  }
+
+  function deselectScene() {
+    if (!selectionActive) return;
+    selectionActive = false;
+    syncGizmo();
+  }
+
+  function updateTransform() {
+    if (!mesh) return;
+    if (usingCompose() && !activating) commitActiveInstance();
+    const array = usingArray();
+    const compose = usingCompose();
+    if (composeWasLive && !compose) commitActiveInstance();
+    composeWasLive = compose;
+    if (array) {
+      clearSideMeshes();
+      refreshArrayCopies();
+    } else if (compose) {
+      clearArrayCopies();
+      ensureComposeInstances();
+      const inst = instanceById(loadedInstanceId);
+      if (!gizmoDragging && inst?.position) {
+        mesh.position.set(inst.position[0], inst.position[1], inst.position[2]);
+      }
+      mesh.rotation.set(morphParams.rotationX, morphParams.rotationY, morphParams.rotationZ);
+      mesh.scale.set(1, 1, 1);
+      mesh.userData.instanceId = loadedInstanceId;
+      mesh.userData.musgoOrganism = true;
+      mesh.visible = true;
+      refreshSideMeshes();
+    } else {
+      clearArrayCopies();
+      clearSideMeshes();
+      mesh.position.set(0, 0, 0);
+      mesh.rotation.set(morphParams.rotationX, morphParams.rotationY, morphParams.rotationZ);
+      mesh.scale.set(1, 1, 1);
+      mesh.visible = true;
+    }
+    syncGizmo();
+  }
+
+  let composeWasLive = false;
+  let activating = false;
+  async function activateInstance(id) {
+    if (!usingCompose() || !id || activating) return;
+    ensureComposeInstances();
+    if (id === loadedInstanceId) {
+      selectionActive = true;
+      sceneState.activeId = id;
+      updateTransform();
+      return;
+    }
+    const inst = instanceById(id);
+    if (!inst) return;
+    commitActiveInstance();
+    activating = true;
+    selectionActive = true;
+    try {
+      sceneState.activeId = id;
+      loadedInstanceId = id;
+      applySnapshot(inst.params);
+      await adoptInstanceTexture(inst);
+      builtKey = null;
+      await rebuildGeometry(true);
+      if (mesh && inst.position) {
+        mesh.position.set(inst.position[0], inst.position[1], inst.position[2]);
+      }
+      updateTransform();
+      onSceneChange?.();
+      syncOrganismDirty();
+    } finally {
+      activating = false;
+      commitActiveInstance();
+    }
+  }
+
+  function addComposeInstance() {
+    if (!isExperimental()) return null;
+    sceneState.enabled = true;
+    sceneState.mode = "compose";
+    ensureComposeInstances();
+    commitActiveInstance();
+    const index = sceneState.instances.length;
+    const inst = createSceneInstance({
+      name: `organism ${index + 1}`,
+      position: [index * 1.75, 0, 0],
+      params: morphParams,
+    });
+    if (morphParams.customTextureEnabled && customTextureSource && customTexture) {
+      const source = {
+        ...customTextureSource,
+        data: customTextureSource.data.slice(0),
+        serial: ++textureSerial,
+      };
+      const live = cloneLiveTexture();
+      const cached = cloneLiveTexture();
+      if (live && cached) {
+        applyCustomTextureSettings(live, inst.params);
+        applyCustomTextureSettings(cached, inst.params);
+        inst.textureSerial = source.serial;
+        instanceTextures.set(inst.id, { serial: source.serial, source, texture: cached });
+        const previousLive = customTexture;
+        customTextureSource = source;
+        customTexture = live;
+        previousLive.dispose();
+      }
+    }
+    sceneState.instances.push(inst);
+    sceneState.activeId = inst.id;
+    loadedInstanceId = inst.id;
+    if (mesh) mesh.position.set(inst.position[0], inst.position[1], inst.position[2]);
+    updateTransform();
+    onSceneChange?.();
+    syncOrganismDirty();
+    return inst;
+  }
+
+  function userDataOf(object, key) {
+    let obj = object;
+    while (obj) {
+      if (obj.userData && obj.userData[key] != null) return obj.userData[key];
+      obj = obj.parent;
+    }
+    return null;
+  }
+
+  function organismMeshes() {
+    const list = [];
+    if (mesh) list.push(mesh);
+    list.push(...arrayCopies);
+    for (const obj of sideMeshes.values()) list.push(obj);
+    return list;
+  }
+
+  function gizmoBlocks(organismHit) {
+    if (!moveEnabled || !transformControl?.enabled) return false;
+    const helper = transformControl.getHelper();
+    if (!helper.visible) return false;
+    const hits = raycaster.intersectObject(helper, true).filter((hit) => {
+      let obj = hit.object;
+      while (obj && obj !== helper) {
+        if (!obj.visible) return false;
+        obj = obj.parent;
+      }
+      return true;
+    });
+    if (!hits.length) return false;
+    if (!organismHit) return true;
+    return hits[0].distance <= organismHit.distance;
+  }
+
+  function pickAt(event) {
+    if (!sceneLive() || !camera || !domElement || !mesh) return null;
+    const rect = domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects(organismMeshes(), true)[0] || null;
+    if (gizmoBlocks(hit)) return { type: "gizmo" };
+    if (!hit) return null;
+    if (usingCompose()) {
+      const id = userDataOf(hit.object, "instanceId");
+      return id ? { type: "instance", id } : null;
+    }
+    if (usingArray()) {
+      const index = userDataOf(hit.object, "copyIndex");
+      return Number.isInteger(index) ? { type: "copy", index } : null;
+    }
+    return null;
+  }
+
+  let pickPointer = null;
+
+  function onScenePointerDown(event) {
+    pickPointer = null;
+    if (!sceneLive() || !camera || !domElement || !mesh) return;
+    if (event.button !== 0 || event.target !== domElement) return;
+    if (sculptGate?.isVisible?.() && sculptGate?.isSculpting?.()) return;
+    pickPointer = { x: event.clientX, y: event.clientY, pick: pickAt(event) };
+  }
+
+  function onScenePointerUp(event) {
+    const start = pickPointer;
+    pickPointer = null;
+    if (!start || gizmoDragging || event.button !== 0) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (dx * dx + dy * dy > 36) return;
+    const pick = start.pick;
+    if (!pick) {
+      deselectScene();
+      return;
+    }
+    if (pick.type === "gizmo") return;
+    selectionActive = true;
+    if (pick.type === "copy") {
+      selectedCopyIndex = pick.index;
+      syncGizmo();
+      return;
+    }
+    if (pick.type === "instance" && pick.id !== loadedInstanceId) {
+      void activateInstance(pick.id);
+      return;
+    }
+    syncGizmo();
+  }
+
+  let transformControl = null;
+  let selectionHelper = null;
+  if (!outputSurface && camera && domElement) {
+    selectionHelper = new THREE.BoxHelper(new THREE.Object3D(), 0x9fd4ff);
+    selectionHelper.visible = false;
+    selectionHelper.raycast = () => {};
+    scene.add(selectionHelper);
+    transformControl = new TransformControls(camera, domElement);
+    transformControl.setMode("translate");
+    transformControl.enabled = false;
+    scene.add(transformControl.getHelper());
+    transformControl.getHelper().visible = false;
+    transformControl.addEventListener("dragging-changed", (event) => {
+      gizmoDragging = Boolean(event.value);
+      if (controls) controls.enabled = !event.value;
+      if (!event.value && usingCompose()) {
+        commitActiveInstance();
+        syncOrganismDirty();
+      }
+    });
+    transformControl.addEventListener("objectChange", () => {
+      const obj = transformControl.object;
+      if (!obj) return;
+      if (usingCompose()) {
+        const inst = instanceById(loadedInstanceId);
+        if (!inst || obj !== mesh) return;
+        inst.position = [mesh.position.x, mesh.position.y, mesh.position.z];
+        return;
+      }
+      if (!usingArray()) return;
+      const index = obj.userData?.copyIndex;
+      if (!Number.isInteger(index)) return;
+      const laid = layoutCopyPositions(sceneState);
+      if (!arrayPlacement || arrayPlacement.length !== laid.length) {
+        arrayPlacement = laid.map((p) => [p[0], p[1], p[2]]);
+      }
+      arrayPlacement[index] = [obj.position.x, obj.position.y, obj.position.z];
+    });
+    domElement.addEventListener("pointerdown", onScenePointerDown);
+    window.addEventListener("pointerup", onScenePointerUp);
+  }
+
+  setOrganismSceneHooks({
+    commitActive: commitActiveInstance,
+    attachTextures: attachInstanceTextures,
+    hydrateTextures: hydrateInstanceTextures,
+    resetTextures: resetInstanceTextures,
+  });
+
   function disposeMesh() {
+    clearArrayCopies();
+    clearSideMeshes();
     if (!mesh) return;
     scene.remove(mesh);
     mesh.geometry.dispose();
@@ -1067,7 +1917,22 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
   }
 
   function dispose() {
+    domElement?.removeEventListener("pointerdown", onScenePointerDown);
+    window.removeEventListener("pointerup", onScenePointerUp);
+    if (selectionHelper) {
+      scene.remove(selectionHelper);
+      selectionHelper.geometry?.dispose();
+      selectionHelper.material?.dispose?.();
+      selectionHelper = null;
+    }
+    if (transformControl) {
+      transformControl.detach();
+      scene.remove(transformControl.getHelper());
+      transformControl.dispose?.();
+      transformControl = null;
+    }
     disposeMesh();
+    resetInstanceTextures();
     disposeCustomTexture();
     normalMapTexture.dispose();
   }
@@ -1155,6 +2020,7 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
 
     const time = morphParams.animateNoise ? elapsed : 0;
     applyNoiseDeform(mesh.geometry, morphParams, noiseMix, time);
+    syncGizmo();
   }
 
   function getAnalysisMesh() {
@@ -1291,20 +2157,106 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
 
   function exportBaseName() {
     const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    if (sceneLive()) return `scene-${stamp}`;
     return morphParams.shape === "model"
       ? `${(morphParams.modelFile || "model").replace(/\//g, "-")}-noise-${stamp}`
       : `${morphParams.shape}-noise-${stamp}`;
   }
 
-  function prepareExportMesh() {
-    const exportMesh = mesh.clone();
-    exportMesh.updateMatrixWorld(true);
-    exportMesh.geometry = mesh.geometry.clone();
-    exportMesh.geometry.applyMatrix4(exportMesh.matrixWorld);
-    exportMesh.position.set(0, 0, 0);
-    exportMesh.rotation.set(0, 0, 0);
-    exportMesh.scale.set(1, 1, 1);
-    return exportMesh;
+  function bakeExportMesh(source, name) {
+    source.updateWorldMatrix(true, false);
+    const material = Array.isArray(source.material)
+      ? source.material.map((mat) => mat.clone())
+      : source.material?.clone?.() || source.material;
+    const baked = new THREE.Mesh(source.geometry.clone(), material);
+    baked.name = name;
+    baked.geometry.applyMatrix4(source.matrixWorld);
+    baked.position.set(0, 0, 0);
+    baked.rotation.set(0, 0, 0);
+    baked.scale.set(1, 1, 1);
+    return baked;
+  }
+
+  function disposeExportObject(root) {
+    root.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.geometry?.dispose();
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of mats) mat?.dispose?.();
+    });
+  }
+
+  function sceneMembers() {
+    if (usingCompose()) {
+      commitActiveInstance();
+      updateTransform();
+      const members = [];
+      const names = composeNameMap();
+      if (mesh) {
+        members.push({ mesh, name: names.get(loadedInstanceId) || "organism" });
+      }
+      for (const [id, obj] of sideMeshes) {
+        members.push({ mesh: obj, name: names.get(id) || "organism" });
+      }
+      return members;
+    }
+    if (usingArray()) {
+      updateTransform();
+      const seen = new Map();
+      const members = [];
+      if (mesh) members.push({ mesh, name: copyDisplayName(0, seen) });
+      arrayCopies.forEach((obj, index) => {
+        members.push({ mesh: obj, name: copyDisplayName(index + 1, seen) });
+      });
+      return members;
+    }
+    return mesh ? [{ mesh, name: morphParams.shape || "organism" }] : [];
+  }
+
+  function prepareExportRoot() {
+    const members = sceneMembers();
+    if (!members.length) return null;
+    if (!sceneLive()) {
+      return bakeExportMesh(members[0].mesh, members[0].name);
+    }
+    const group = new THREE.Group();
+    group.name = "scene";
+    members.forEach((member, index) => {
+      group.add(bakeExportMesh(member.mesh, member.name || `organism_${index}`));
+    });
+    return group;
+  }
+
+  function exportSceneDescriptor() {
+    if (!sceneLive()) return null;
+    if (usingCompose()) {
+      commitActiveInstance();
+      const names = composeNameMap();
+      return {
+        mode: "compose",
+        instances: sceneState.instances.map((inst) => ({
+          id: inst.id,
+          name: names.get(inst.id) || inst.name,
+          nameCustom: Boolean(inst.nameCustom),
+          position: inst.position,
+          textureSerial: inst.textureSerial || 0,
+          params: snapshotMorphParams(inst.params),
+        })),
+      };
+    }
+    return {
+      mode: "array",
+      layout: sceneState.layout,
+      count: sceneState.count,
+      proximity: sceneState.proximity,
+      range: sceneState.range,
+      scale: sceneState.scale,
+      params: snapshotMorphParams(morphParams),
+      copies: sceneMembers().map((member) => ({
+        name: member.name,
+        position: [member.mesh.position.x, member.mesh.position.y, member.mesh.position.z],
+      })),
+    };
   }
 
   function exportMorphJson() {
@@ -1316,6 +2268,8 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
       noiseMix,
       params: Object.fromEntries(EXPORT_PARAM_KEYS.map((k) => [k, morphParams[k]])),
     };
+    const scene = exportSceneDescriptor();
+    if (scene) config.scene = scene;
     downloadBlob(
       new Blob([JSON.stringify(config, null, 2)], { type: "application/json" }),
       `${baseName}.json`
@@ -1326,10 +2280,11 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
   async function exportMorphGlb() {
     if (!mesh) return { ok: false, reason: "No morphogenesis mesh." };
     const baseName = exportBaseName();
-    const exportMesh = prepareExportMesh();
+    const exportRoot = prepareExportRoot();
+    if (!exportRoot) return { ok: false, reason: "No morphogenesis mesh." };
     const glb = await new Promise((resolve, reject) => {
       new GLTFExporter().parse(
-        exportMesh,
+        exportRoot,
         (result) => {
           if (result instanceof ArrayBuffer) resolve(result);
           else reject(new Error("Expected binary GLB"));
@@ -1338,7 +2293,7 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
         { binary: true }
       );
     });
-    exportMesh.geometry.dispose();
+    disposeExportObject(exportRoot);
     downloadBlob(new Blob([glb], { type: "model/gltf-binary" }), `${baseName}.glb`);
     return { ok: true, baseName };
   }
@@ -1346,9 +2301,10 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
   function exportMorphObj() {
     if (!mesh) return { ok: false, reason: "No morphogenesis mesh." };
     const baseName = exportBaseName();
-    const exportMesh = prepareExportMesh();
-    const obj = new OBJExporter().parse(exportMesh);
-    exportMesh.geometry.dispose();
+    const exportRoot = prepareExportRoot();
+    if (!exportRoot) return { ok: false, reason: "No morphogenesis mesh." };
+    const obj = new OBJExporter().parse(exportRoot);
+    disposeExportObject(exportRoot);
     downloadBlob(new Blob([obj], { type: "text/plain" }), `${baseName}.obj`);
     return { ok: true, baseName };
   }
@@ -1356,9 +2312,10 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
   function exportMorphStl() {
     if (!mesh) return { ok: false, reason: "No morphogenesis mesh." };
     const baseName = exportBaseName();
-    const exportMesh = prepareExportMesh();
-    const stl = new STLExporter().parse(exportMesh, { binary: true });
-    exportMesh.geometry.dispose();
+    const exportRoot = prepareExportRoot();
+    if (!exportRoot) return { ok: false, reason: "No morphogenesis mesh." };
+    const stl = new STLExporter().parse(exportRoot, { binary: true });
+    disposeExportObject(exportRoot);
     downloadBlob(new Blob([stl], { type: "model/stl" }), `${baseName}.stl`);
     return { ok: true, baseName };
   }
@@ -1385,6 +2342,30 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
       remeshLeniaCreature();
     },
     applyTransform: updateTransform,
+    getOutlinerState,
+    selectOutlinerKey,
+    renameOutlinerKey,
+    toggleMoveForKey,
+    isMoveEnabled: () => moveEnabled,
+    setMoveListener(fn) {
+      moveListener = fn;
+    },
+    setOutlinerListener(fn) {
+      outlinerListener = fn;
+      outlinerKey = "";
+      syncOutliner();
+    },
+    activateInstance,
+    addComposeInstance,
+    ensureComposeInstances,
+    syncScene() {
+      updateTransform();
+      syncGizmo();
+    },
+    setMoveEnabled,
+    setSceneListener(fn) {
+      onSceneChange = fn;
+    },
     applyMaterial: () => {
       if (mesh) applyMaterialState(mesh.material);
     },
@@ -1399,6 +2380,7 @@ export function createMorphSystem({ scene, params: viewerParams, onViewerChange,
     loadTextureAssetFromOrganism,
     getTextureAssetForSave,
     clearCustomTexture,
+    prepareInstanceTextures,
     refreshCustomTexture,
     hasCustomTexture: () => !!customTexture,
     hasModelTexture: () =>

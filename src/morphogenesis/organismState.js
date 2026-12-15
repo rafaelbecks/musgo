@@ -6,6 +6,7 @@ import {
 } from "./morphParams.js";
 import { params as viewerParams, ORGANISM_PARAM_DEFAULTS } from "../config.js";
 import { modulationSystem } from "../modulation/modulationSystem.js";
+import { applySceneState, serializeSceneState } from "./sceneMode.js";
 
 export const ORGANISM_TYPE = "organism";
 export const ORGANISM_VERSION = 1;
@@ -144,6 +145,16 @@ export function setOrganismLeniaFieldHooks(hooks) {
   leniaFieldHooks = hooks;
 }
 
+/** Active compose instance is written back before save / dirty checks. */
+let sceneHooks = null;
+export function setOrganismSceneHooks(hooks) {
+  sceneHooks = hooks;
+}
+
+function commitSceneSnapshot() {
+  sceneHooks?.commitActive?.();
+}
+
 /** Restore morph / viewer / underwater to factory defaults (before file merge). */
 function resetOrganismParamsToDefaults() {
   for (const key of MORPH_PARAM_KEYS) {
@@ -159,6 +170,8 @@ function resetOrganismParamsToDefaults() {
       viewerParams[key] = ORGANISM_PARAM_DEFAULTS[key];
     }
   }
+  applySceneState(null);
+  sceneHooks?.resetTextures?.();
 }
 const ORGANISM_OPEN_OPTS = {
   multiple: false,
@@ -273,6 +286,7 @@ const MORPH_FINGERPRINT_SKIP = new Set(["leniaStatus"]);
 
 function contentFingerprint() {
   clampMorphParams();
+  commitSceneSnapshot();
   return JSON.stringify({
     morph: Object.fromEntries(
       MORPH_PARAM_KEYS.filter((k) => !MORPH_FINGERPRINT_SKIP.has(k)).map((k) => [
@@ -282,6 +296,7 @@ function contentFingerprint() {
     ),
     viewer: Object.fromEntries(VIEWER_KEYS.map((k) => [k, viewerParams[k]])),
     underwater: Object.fromEntries(UNDERWATER_KEYS.map((k) => [k, viewerParams[k]])),
+    scene: serializeSceneState(),
     midi: midiHooks?.serialize?.() ?? null,
     modulation: modulationSystem.serialize(),
     sculpt: sculptHooks?.getRevision?.() ?? 0,
@@ -296,6 +311,7 @@ export function serializeOrganism({
   includeEnv = true,
 } = {}) {
   clampMorphParams();
+  commitSceneSnapshot();
   const state = {
     type: ORGANISM_TYPE,
     version: ORGANISM_VERSION,
@@ -304,8 +320,10 @@ export function serializeOrganism({
     morph: Object.fromEntries(MORPH_PARAM_KEYS.map((k) => [k, morphParams[k]])),
     viewer: Object.fromEntries(VIEWER_KEYS.map((k) => [k, viewerParams[k]])),
     underwater: Object.fromEntries(UNDERWATER_KEYS.map((k) => [k, viewerParams[k]])),
+    scene: serializeSceneState(),
     modulation: modulationSystem.serialize(),
   };
+  if (includeTexture) sceneHooks?.attachTextures?.(state.scene);
   const midi = midiHooks?.serialize?.();
   if (midi) state.midi = midi;
   if (includeModel) {
@@ -364,6 +382,9 @@ export function applyOrganismState(state) {
     }
     clampMorphParams();
   }
+
+  applySceneState(state.scene);
+  sceneHooks?.hydrateTextures?.(state.scene);
 
   if (state.viewer && typeof state.viewer === "object") {
     for (const key of VIEWER_KEYS) {

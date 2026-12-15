@@ -4,6 +4,7 @@
  * Frequency LFO and rotation are intentionally excluded.
  */
 import { MORPH_SHAPES, SHAPE_LABELS } from "../morphogenesis/morphParams.js";
+import { isExperimental } from "../features.js";
 import { LSYSTEM_PRESETS } from "../morphogenesis/lsystem/grammars.js";
 import {
   DLA_SEED_MODES,
@@ -44,6 +45,26 @@ const SHAPE_COMMON = [
 ];
 
 const SHAPE_SPECIFIC = {
+  plane: [],
+  cube: [],
+  circle: [num("circleVertices", "vertices", 3, 128, 1)],
+  uvSphere: [num("sphereRings", "rings", 2, 64, 1)],
+  icosphere: [num("icosphereDetail", "subdivisions", 0, 5, 1)],
+  cylinder: [
+    num("cylinderRadius", "radius", 0.05, 3, 0.01),
+    num("cylinderDepth", "depth", 0.05, 6, 0.01),
+    num("cylinderVertices", "vertices", 3, 128, 1),
+  ],
+  cone: [
+    num("coneRadius1", "radius 1", 0.05, 3, 0.01),
+    num("coneRadius2", "radius 2", 0, 3, 0.01),
+    num("coneDepth", "depth", 0.05, 6, 0.01),
+    num("coneVertices", "vertices", 3, 128, 1),
+  ],
+  grid: [
+    num("gridSubdivX", "x subdivisions", 1, 128, 1),
+    num("gridSubdivY", "y subdivisions", 1, 128, 1),
+  ],
   torus: [num("torusTube", "tube", 0.05, 0.8, 0.01)],
   torusknot: [
     num("torusKnotRadius", "radius", 0.2, 2, 0.05),
@@ -177,7 +198,11 @@ export const MIDI_SECTION_LABELS = {
 };
 
 export function getSelectableShapes() {
-  return MORPH_SHAPES.filter((id) => id !== "model");
+  return MORPH_SHAPES.filter((id) => {
+    if (id === "model") return false;
+    if (id === "lenia" && !isExperimental()) return false;
+    return true;
+  });
 }
 
 export function getShapeLabel(shapeId) {
