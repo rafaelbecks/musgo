@@ -411,6 +411,8 @@ export async function bootApp({
     underwaterSystem,
   });
 
+  morphSystem.setModulationListener?.(() => toolsPanel.refreshModulation?.());
+
   await toolsPanel.ready;
   await toolsPanel.applyEnvironment();
 
@@ -614,6 +616,7 @@ export async function bootApp({
         toolsPanel.refreshModulation?.();
       }
 
+      morphSystem.holdParamBase?.();
       const restoreMorphMod = modulationSystem.applyToParams(
         morphParams,
         resolveModParam
@@ -651,6 +654,7 @@ export async function bootApp({
 
       restoreMorphMod?.();
       restoreViewerMod?.();
+      morphSystem.releaseParamBase?.();
       wasModulating = modulating;
     } finally {
       fpsGraph.end();

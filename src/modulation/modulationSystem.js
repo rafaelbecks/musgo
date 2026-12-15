@@ -3,6 +3,12 @@
  * Drives morphogenesis / texture / noise / rotation params over time.
  */
 
+const VIEW_MOD_CATEGORIES = new Set(["bloom", "dither"]);
+
+function isViewModulator(modulator) {
+  return VIEW_MOD_CATEGORIES.has(modulator?.targetCategory);
+}
+
 export class ModulationSystem {
   constructor() {
     this.modulators = [];
@@ -157,12 +163,62 @@ export class ModulationSystem {
   }
 
   /**
-   * Apply all active modulators onto `params` in place.
+   * Organism LFOs (morph, texture, noise, rotation). Bloom and dither stay
+   * on the shared view, not on a scene instance.
+   */
+  serializeOrganismModulators() {
+    return {
+      version: 1,
+      modulators: this.serialize().modulators.filter((modulator) => !isViewModulator(modulator)),
+    };
+  }
+
+  /** Replace organism LFOs. View LFOs (bloom, dither) stay in place. */
+  setOrganismModulators(list) {
+    const view = this.modulators.filter((modulator) => isViewModulator(modulator));
+    const organism = [];
+    const shapes = new Set(this.getWaveformShapes());
+    for (const raw of Array.isArray(list) ? list : []) {
+      if (!raw || typeof raw !== "object" || isViewModulator(raw)) continue;
+      organism.push(this.cloneModulator(raw, shapes));
+    }
+    this.modulators = [...organism, ...view];
+  }
+
+  cloneModulator(raw, shapes = new Set(this.getWaveformShapes())) {
+    const rate = Number(raw.rate);
+    const depth = Number(raw.depth);
+    const offset = Number(raw.offset);
+    const threshold = Number(raw.threshold);
+    const shape = shapes.has(raw.shape) ? raw.shape : "sine";
+    const cubicBezier =
+      Array.isArray(raw.cubicBezier) && raw.cubicBezier.length === 4
+        ? raw.cubicBezier.map((value) => Number(value))
+        : [0.5, 0, 0.5, 1];
+    return {
+      id:
+        typeof raw.id === "string" && raw.id
+          ? raw.id
+          : `modulator-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+      enabled: raw.enabled !== false,
+      targetCategory: raw.targetCategory || null,
+      targetConfigKey: raw.targetConfigKey || null,
+      shape,
+      rate: Number.isFinite(rate) ? Math.max(0.001, Math.min(0.6, rate)) : 0.1,
+      depth: Number.isFinite(depth) ? Math.max(0, Math.min(1, depth)) : 0.5,
+      offset: Number.isFinite(offset) ? Math.max(-1, Math.min(1, offset)) : 0,
+      cubicBezier,
+      threshold: Number.isFinite(threshold) ? Math.max(0, Math.min(1, threshold)) : 0.5,
+    };
+  }
+
+  /**
+   * Apply a modulator list onto `params` in place.
    * Returns a restore() that writes original values back.
    */
-  applyToParams(params, resolveParam) {
-    const relevant = this.modulators.filter(
-      (m) => m.enabled && m.targetCategory && m.targetConfigKey
+  applyListedModulators(params, modulators, resolveParam) {
+    const relevant = (modulators || []).filter(
+      (modulator) => modulator.enabled && modulator.targetCategory && modulator.targetConfigKey
     );
     if (relevant.length === 0) return null;
 
@@ -207,6 +263,14 @@ export class ModulationSystem {
     };
   }
 
+  /**
+   * Apply all active modulators onto `params` in place.
+   * Returns a restore() that writes original values back.
+   */
+  applyToParams(params, resolveParam) {
+    return this.applyListedModulators(params, this.modulators, resolveParam);
+  }
+
   reset() {
     this.modulators = [];
   }
@@ -244,33 +308,7 @@ export class ModulationSystem {
 
     for (const raw of list) {
       if (!raw || typeof raw !== "object") continue;
-      const rate = Number(raw.rate);
-      const depth = Number(raw.depth);
-      const offset = Number(raw.offset);
-      const threshold = Number(raw.threshold);
-      const shape = shapes.has(raw.shape) ? raw.shape : "sine";
-      const cubicBezier =
-        Array.isArray(raw.cubicBezier) && raw.cubicBezier.length === 4
-          ? raw.cubicBezier.map((v) => Number(v))
-          : [0.5, 0, 0.5, 1];
-
-      this.modulators.push({
-        id:
-          typeof raw.id === "string" && raw.id
-            ? raw.id
-            : `modulator-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-        enabled: raw.enabled !== false,
-        targetCategory: raw.targetCategory || null,
-        targetConfigKey: raw.targetConfigKey || null,
-        shape,
-        rate: Number.isFinite(rate) ? Math.max(0.001, Math.min(0.6, rate)) : 0.1,
-        depth: Number.isFinite(depth) ? Math.max(0, Math.min(1, depth)) : 0.5,
-        offset: Number.isFinite(offset) ? Math.max(-1, Math.min(1, offset)) : 0,
-        cubicBezier,
-        threshold: Number.isFinite(threshold)
-          ? Math.max(0, Math.min(1, threshold))
-          : 0.5,
-      });
+      this.modulators.push(this.cloneModulator(raw, shapes));
     }
   }
 }

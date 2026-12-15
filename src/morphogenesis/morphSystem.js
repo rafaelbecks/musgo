@@ -25,6 +25,8 @@ import {
   snapshotMorphParams,
 } from "./sceneMode.js";
 import { setOrganismSceneHooks, syncOrganismDirty } from "./organismState.js";
+import { modulationSystem } from "../modulation/modulationSystem.js";
+import { resolveModParam } from "../modulation/modulationTargets.js";
 import { createMorphGeometry, getMorphSide } from "./morphGeometries.js";
 import {
   applyNoiseDeform,
@@ -450,6 +452,8 @@ export function createMorphSystem({
   /** @type {{ format: string, fileName: string, mime: string, data: ArrayBuffer, serial: number } | null} */
   let customTextureSource = null;
   let textureSerial = 1;
+  let frameBaseParams = null;
+  let modulationListener = null;
   /** Per compose instance, so one organism's image does not replace another's. */
   const instanceTextures = new Map();
   const textureLoader = new THREE.TextureLoader();
@@ -1133,10 +1137,12 @@ export function createMorphSystem({
   }
 
   function commitActiveInstance() {
+    if (activating) return;
     if (sceneState.mode !== "compose") return;
     const inst = instanceById(loadedInstanceId);
     if (!inst) return;
-    inst.params = snapshotMorphParams(morphParams);
+    inst.params = snapshotMorphParams(frameBaseParams || morphParams);
+    inst.modulation = modulationSystem.serializeOrganismModulators();
     if (mesh) inst.position = [mesh.position.x, mesh.position.y, mesh.position.z];
     if (morphParams.customTextureEnabled && customTextureSource && customTexture) {
       inst.textureSerial = customTextureSource.serial;
@@ -1324,6 +1330,56 @@ export function createMorphSystem({
     return { ...DEFAULT_MORPH_PARAMS, ...params };
   }
 
+  function displayedParams(inst) {
+    const params = mergedParams(inst?.params);
+    const modulators = inst?.modulation?.modulators;
+    if (modulators?.length) {
+      modulationSystem.applyListedModulators(params, modulators, resolveModParam);
+    }
+    return params;
+  }
+
+  function adoptInstanceModulation(inst) {
+    modulationSystem.setOrganismModulators(inst?.modulation?.modulators || []);
+    modulationListener?.();
+  }
+
+  function presentSideMesh(obj, inst, delta) {
+    const params = displayedParams(inst);
+    const key = instanceGeometryKey(params);
+    if (obj.userData.key !== key || !obj.geometry) {
+      const previous = obj.geometry;
+      const geometry = geometryForParams(params);
+      ensureGeometryUVs(geometry);
+      captureBaseGeometry(geometry);
+      obj.geometry = geometry;
+      if (previous && previous !== geometry) previous.dispose();
+      obj.userData.key = key;
+      obj.userData.noiseMix = params.noiseEnabled ? 1 : 0;
+      const cached = params.shape === "model" ? modelAssetCache.get(params.modelFile || "") : null;
+      const materials = cached?.materials?.length
+        ? cached.materials.map((mat) => mat.clone())
+        : new THREE.MeshPhysicalMaterial();
+      disposeMaterialTree(obj.material);
+      obj.material = materials;
+    }
+    const target = params.noiseEnabled ? 1 : 0;
+    obj.userData.noiseMix = THREE.MathUtils.damp(
+      obj.userData.noiseMix ?? target,
+      target,
+      params.noiseMorphSpeed ?? 1,
+      delta
+    );
+    if (!obj.geometry.userData.basePosition) captureBaseGeometry(obj.geometry);
+    const time = params.animateNoise ? elapsed : 0;
+    applyNoiseDeform(obj.geometry, params, obj.userData.noiseMix, time);
+    const entry = textureEntryFor(inst);
+    const modelSlots =
+      params.shape === "model" ? modelAssetCache.get(params.modelFile || "")?.textureSlots : null;
+    applyMaterialState(obj.material, params, entry?.texture || null, modelSlots || null);
+    obj.rotation.set(params.rotationX || 0, params.rotationY || 0, params.rotationZ || 0);
+  }
+
   function instanceGeometryKey(params) {
     const merged = mergedParams(params);
     return GEOMETRY_PARAM_KEYS.map((key) => merged[key]).join("|");
@@ -1387,16 +1443,16 @@ export function createMorphSystem({
         continue;
       }
       keep.add(inst.id);
-      const key = instanceGeometryKey(inst.params);
+      const merged = displayedParams(inst);
+      const key = instanceGeometryKey(merged);
       let obj = sideMeshes.get(inst.id);
-      const merged = mergedParams(inst.params);
       if (!obj || obj.userData.key !== key) {
         if (obj) {
           scene.remove(obj);
           obj.geometry?.dispose();
           disposeMaterialTree(obj.material);
         }
-        const geometry = geometryForParams(inst.params);
+        const geometry = geometryForParams(merged);
         ensureGeometryUVs(geometry);
         captureBaseGeometry(geometry);
         applyNoiseDeform(geometry, merged, merged.noiseEnabled ? 1 : 0, 0);
@@ -1743,6 +1799,7 @@ export function createMorphSystem({
       sceneState.activeId = inst.id;
       loadedInstanceId = inst.id;
       applySnapshot(inst.params);
+      adoptInstanceModulation(inst);
       await adoptInstanceTexture(inst);
       builtKey = null;
       await rebuildGeometry(true);
@@ -2069,6 +2126,12 @@ export function createMorphSystem({
 
     const time = morphParams.animateNoise ? elapsed : 0;
     applyNoiseDeform(mesh.geometry, morphParams, noiseMix, time);
+    if (usingCompose()) {
+      for (const [id, obj] of sideMeshes) {
+        const inst = instanceById(id);
+        if (inst) presentSideMesh(obj, inst, delta);
+      }
+    }
     syncGizmo();
   }
 
@@ -2395,6 +2458,15 @@ export function createMorphSystem({
     selectOutlinerKey,
     renameOutlinerKey,
     deleteOutlinerKey,
+    holdParamBase() {
+      frameBaseParams = snapshotMorphParams(morphParams);
+    },
+    releaseParamBase() {
+      frameBaseParams = null;
+    },
+    setModulationListener(fn) {
+      modulationListener = fn;
+    },
     toggleMoveForKey,
     isMoveEnabled: () => moveEnabled,
     setMoveListener(fn) {

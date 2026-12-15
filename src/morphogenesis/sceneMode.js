@@ -123,6 +123,9 @@ export function applySceneState(data) {
         inst.name = raw.name.trim().slice(0, 80);
         inst.nameCustom = true;
       }
+      if (raw.modulation && typeof raw.modulation === "object") {
+        inst.modulation = raw.modulation;
+      }
       return inst;
     }).filter(Boolean);
   }
@@ -154,6 +157,7 @@ export function serializeSceneState() {
       nameCustom: Boolean(inst.nameCustom),
       position: normalizePosition(inst.position),
       textureSerial: Number(inst.textureSerial) || 0,
+      modulation: inst.modulation || null,
       params: snapshotMorphParams(inst.params),
     })),
   };
