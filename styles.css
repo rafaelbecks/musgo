@@ -1418,6 +1418,42 @@ textarea,
   }
 }
 
+/* Showcase: chrome off, rendered scene fills the window. Ctrl+I toggles it. */
+body.is-showcase #outliner,
+body.is-showcase #tools-panel,
+body.is-showcase .panel-header,
+body.is-showcase .app-menu,
+body.is-showcase .sculpt-toolbar,
+body.is-showcase .sculpt-toolbar__launcher,
+body.is-showcase .sculpt-toolbar__tooltip,
+body.is-showcase .fps-graph,
+body.is-showcase .midi-legend,
+body.is-showcase .help-modal,
+body.is-showcase #analysis-loading,
+body.is-showcase #loading,
+body.is-showcase #viewer-mount .vr-button,
+body.is-showcase #viewer-mount #VRButton {
+  display: none !important;
+}
+
+body.is-showcase #app:not([hidden]) {
+  display: block;
+  height: 100vh;
+  gap: 0;
+  background: #000;
+}
+
+body.is-showcase #app:not([hidden]) #viewer-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+body.is-showcase,
+body.is-showcase * {
+  cursor: none !important;
+}
+
 /* Program output: only the three.js viewer. */
 body.is-output #outliner,
 body.is-output #tools-panel,

@@ -453,6 +453,15 @@ export async function bootApp({
   const historyModal = createHistoryModal();
 
   let appMenu = null;
+  let showcaseOn = false;
+
+  function toggleShowcase() {
+    showcaseOn = !showcaseOn;
+    document.body.classList.toggle("is-showcase", showcaseOn);
+    appMenu?.refresh();
+    sceneSystem.resize();
+  }
+
   const outputWindow = createOutputWindow({
     onChange: () => appMenu?.refresh(),
   });
@@ -479,6 +488,7 @@ export async function bootApp({
       examples: () => examplesModal.open(),
       fotogrametrias: () => fotogrametriasModal.open(),
       about: () => helpModal.open(),
+      isShowcase: () => showcaseOn,
       isWireframe: () => params.wireframe,
       isGrid: () => params.showGrid,
       isAxes: () => params.showAxes,
@@ -486,6 +496,7 @@ export async function bootApp({
       isSculptToolbar: () => sculptToolbar.isVisible(),
       isExperimental: () => isExperimental(),
       isOutputWindow: () => outputWindow.isOpen(),
+      showcase: () => toggleShowcase(),
       wireframe: () => {
         params.wireframe = !params.wireframe;
         if (params.wireframe) {
@@ -529,7 +540,24 @@ export async function bootApp({
     const mod = ev.metaKey || ev.ctrlKey;
     if (!mod) return;
     const tag = ev.target?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || ev.target?.isContentEditable) return;
+    const typing = tag === "INPUT" || tag === "TEXTAREA" || ev.target?.isContentEditable;
+
+    if (
+      ev.code === "KeyI" &&
+      ev.ctrlKey &&
+      !ev.metaKey &&
+      !ev.altKey &&
+      !ev.shiftKey &&
+      !ev.repeat
+    ) {
+      // Leave showcase even if a now-hidden field still has focus.
+      if (typing && !showcaseOn) return;
+      ev.preventDefault();
+      toggleShowcase();
+      return;
+    }
+
+    if (typing) return;
 
     if (ev.key === "o" || ev.key === "O") {
       ev.preventDefault();

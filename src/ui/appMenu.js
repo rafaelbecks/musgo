@@ -97,6 +97,15 @@ export function createAppMenu({
       label: "Vista",
       items: [
         {
+          id: "showcase",
+          label: "Showcase",
+          shortcut: "⌃I",
+          type: "checkbox",
+          icon: "expand-outline",
+          checked: () => actions.isShowcase?.(),
+        },
+        { type: "separator" },
+        {
           id: "wireframe",
           label: "Wireframe",
           type: "checkbox",
@@ -266,7 +275,9 @@ export function createAppMenu({
     if (item.type === "checkbox") {
       btn.dataset.check = "1";
       btn.setAttribute("role", "menuitemcheckbox");
-      btn.innerHTML = `${iconHtml}<span class="app-menu__label">${item.label}</span><span class="app-menu__check" aria-hidden="true"></span>`;
+      btn.innerHTML = `${iconHtml}<span class="app-menu__label">${item.label}</span>${
+        item.shortcut ? `<span class="app-menu__shortcut">${item.shortcut}</span>` : ""
+      }<span class="app-menu__check" aria-hidden="true"></span>`;
     } else {
       btn.innerHTML = `${iconHtml}<span class="app-menu__label">${item.label}</span>${
         item.shortcut ? `<span class="app-menu__shortcut">${item.shortcut}</span>` : ""
