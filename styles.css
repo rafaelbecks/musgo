@@ -1449,11 +1449,6 @@ body.is-showcase #app:not([hidden]) #viewer-panel {
   z-index: 1;
 }
 
-body.is-showcase,
-body.is-showcase * {
-  cursor: none !important;
-}
-
 /* Program output: only the three.js viewer. */
 body.is-output #outliner,
 body.is-output #tools-panel,
