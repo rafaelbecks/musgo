@@ -21,6 +21,7 @@ const VIEWER_KEYS = [
   "bloomRadius",
   "bloomThreshold",
   "ditherEnabled",
+  "ditherPattern",
   "ditherMapSize",
   "ditherScale",
   "ditherAmount",

@@ -4,6 +4,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { OrderedDitherPass } from "./postprocessing/OrderedDitherPass.js";
+import { clampDitherPattern, getPatternMatrix, getPatternSize } from "./postprocessing/ditherPatterns.js";
 
 export function createPostProcessing({ renderer, scene, camera, params }) {
   const composer = new EffectComposer(renderer);
@@ -28,6 +29,36 @@ export function createPostProcessing({ renderer, scene, camera, params }) {
     bloomPass.threshold = params.bloomThreshold;
   }
 
+  const thresholdTextures = new Map();
+
+  function thresholdTexture(id) {
+    if (thresholdTextures.has(id)) return thresholdTextures.get(id);
+    const matrix = getPatternMatrix(id);
+    const size = getPatternSize(id);
+    const maxIndex = size * size - 1;
+    const data = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const value = Math.round((matrix[y][x] / maxIndex) * 255);
+        const i = (y * size + x) * 4;
+        data[i] = value;
+        data[i + 1] = value;
+        data[i + 2] = value;
+        data[i + 3] = 255;
+      }
+    }
+    const texture = new THREE.DataTexture(data, size, size);
+    texture.magFilter = THREE.NearestFilter;
+    texture.minFilter = THREE.NearestFilter;
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    texture.colorSpace = THREE.NoColorSpace;
+    texture.flipY = true;
+    texture.needsUpdate = true;
+    thresholdTextures.set(id, texture);
+    return texture;
+  }
+
   function syncDither() {
     ditherPass.enabled = params.ditherEnabled;
     ditherPass.uniforms.thresholdMapSize.value = params.ditherMapSize;
@@ -40,6 +71,19 @@ export function createPostProcessing({ renderer, scene, camera, params }) {
       params.ditherTableG,
       params.ditherTableB
     );
+
+    const pattern = clampDitherPattern(params.ditherPattern);
+    if (pattern === "bayer") {
+      ditherPass.uniforms.algorithm.value = 0;
+      if (!ditherPass.uniforms.thresholdMap.value) {
+        ditherPass.uniforms.thresholdMap.value = thresholdTexture("dot");
+      }
+      return;
+    }
+
+    ditherPass.uniforms.algorithm.value = 1;
+    ditherPass.uniforms.thresholdMap.value = thresholdTexture(pattern);
+    ditherPass.uniforms.mapTexSize.value = getPatternSize(pattern);
   }
 
   function setSize(width, height) {
@@ -54,6 +98,8 @@ export function createPostProcessing({ renderer, scene, camera, params }) {
   }
 
   function dispose() {
+    for (const texture of thresholdTextures.values()) texture.dispose();
+    thresholdTextures.clear();
     ditherPass.dispose();
     composer.dispose();
   }

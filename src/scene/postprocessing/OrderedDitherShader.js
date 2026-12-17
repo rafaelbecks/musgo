@@ -17,6 +17,10 @@ const OrderedDitherShader = {
     saturate: { value: 1 },
     crush: { value: 0 },
     table: { value: null },
+    /** 0 = Bayer ladder (cross grid). 1 = clustered-dot threshold texture. */
+    algorithm: { value: 0 },
+    thresholdMap: { value: null },
+    mapTexSize: { value: 16 },
   },
 
   vertexShader: /* glsl */ `
@@ -35,6 +39,9 @@ const OrderedDitherShader = {
     uniform float saturate;
     uniform float crush;
     uniform vec3 table;
+    uniform float algorithm;
+    uniform sampler2D thresholdMap;
+    uniform float mapTexSize;
     varying vec2 vUv;
 
     float luma(vec3 color) {
@@ -177,17 +184,27 @@ const OrderedDitherShader = {
       return vec4(color.rgb * dither2x2(position, luma(color)), 1.0);
     }
 
+    float clusteredDot(vec2 position, float brightness) {
+      vec2 cell = mod(floor(position), mapTexSize);
+      float limit = texture2D(thresholdMap, (cell + 0.5) / mapTexSize).r;
+      return brightness < limit ? 0.0 : 1.0;
+    }
+
     void main() {
       float scaleClean = floor(scale / 0.5) * 0.5;
       if (scaleClean < 0.5) scaleClean = 0.5;
       vec4 color = texture2D(tDiffuse, vUv);
+      vec2 position = gl_FragCoord.xy / scaleClean;
       vec4 dithered;
-      if (thresholdMapSize == 2.0) {
-        dithered = dither2x2(gl_FragCoord.xy / scaleClean, color) * 3.0;
+      if (algorithm > 0.5) {
+        float bit = clusteredDot(position, luma(color));
+        dithered = vec4(color.rgb * bit, 1.0) * 3.0;
+      } else if (thresholdMapSize == 2.0) {
+        dithered = dither2x2(position, color) * 3.0;
       } else if (thresholdMapSize == 4.0) {
-        dithered = dither4x4(gl_FragCoord.xy / scaleClean, color) * 3.0;
+        dithered = dither4x4(position, color) * 3.0;
       } else {
-        dithered = dither8x8(gl_FragCoord.xy / scaleClean, color) * 3.0;
+        dithered = dither8x8(position, color) * 3.0;
       }
       vec3 rgb = mix(color.rgb, dithered.rgb, clamp(amount, 0.0, 1.0));
       float luma709 = dot(rgb, vec3(0.2126, 0.7152, 0.0722));

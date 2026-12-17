@@ -26,6 +26,7 @@ import {
 } from "../morphogenesis/organismState.js";
 import { pickImageFile } from "./imageFilePicker.js";
 import { randomDistinctDitherRgb } from "../scene/postprocessing/ditherTableValues.js";
+import { DITHER_PATTERN_OPTIONS } from "../scene/postprocessing/ditherPatterns.js";
 
 const MIDI_MAPPING_PRESETS = {
   "Arturia KeyLab Essential 49 mk3":
@@ -190,11 +191,16 @@ export function createToolsPanel({
 
   ditherFolder.addBinding(params, "ditherEnabled", { label: "enabled" });
   ditherBindings.push(
-    ditherFolder.addBinding(params, "ditherMapSize", {
-      label: "map",
-      options: { "2×2": 2, "4×4": 4, "8×8": 8 },
+    ditherFolder.addBinding(params, "ditherPattern", {
+      label: "pattern",
+      options: DITHER_PATTERN_OPTIONS,
     })
   );
+  const ditherMapBinding = ditherFolder.addBinding(params, "ditherMapSize", {
+    label: "map",
+    options: { "2×2": 2, "4×4": 4, "8×8": 8 },
+  });
+  ditherBindings.push(ditherMapBinding);
   ditherBindings.push(
     ditherFolder.addBinding(params, "ditherScale", {
       label: "scale",
@@ -269,6 +275,7 @@ export function createToolsPanel({
     for (const binding of ditherBindings) {
       binding.hidden = !show;
     }
+    if (show) ditherMapBinding.hidden = params.ditherPattern !== "bayer";
   };
   ditherFolder.on("change", syncDitherFolder);
   syncDitherFolder();
