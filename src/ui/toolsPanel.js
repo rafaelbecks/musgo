@@ -265,6 +265,42 @@ export function createToolsPanel({
   ditherFolder.on("change", syncDitherFolder);
   syncDitherFolder();
 
+  const colorFolder = viewFolder.addFolder({ title: "Color", expanded: false });
+  for (const [key, label] of [
+    ["colorBrightness", "brightness"],
+    ["colorContrast", "contrast"],
+    ["colorSaturation", "saturation"],
+  ]) {
+    colorFolder.addBinding(params, key, { label, min: 0, max: 200, step: 1 });
+  }
+  colorFolder.addBinding(params, "colorThreshold", { label: "threshold", min: 0, max: 1, step: 0.01 });
+  colorFolder.addBinding(params, "colorPosterize", { label: "posterize", min: 0, max: 16, step: 1 });
+  colorFolder.addButton({ title: "Reset color" }).on("click", () => {
+    Object.assign(params, {
+      colorBrightness: 100,
+      colorContrast: 100,
+      colorSaturation: 100,
+      colorThreshold: 0,
+      colorPosterize: 0,
+    });
+    colorFolder.refresh();
+  });
+
+  const lightsFolder = viewTab.addFolder({ title: "Lights", expanded: false });
+  lightsFolder.addBinding(params, "lightIntensity", { label: "key light", min: 0, max: 5, step: 0.05 });
+  lightsFolder.addBinding(params, "lightColor", { label: "key color" });
+  lightsFolder.addBinding(params, "lightX", { label: "key X", min: -15, max: 15, step: 0.1 });
+  lightsFolder.addBinding(params, "lightY", { label: "key Y", min: -15, max: 15, step: 0.1 });
+  lightsFolder.addBinding(params, "lightZ", { label: "key Z", min: -15, max: 15, step: 0.1 });
+  lightsFolder.addBinding(params, "fillIntensity", { label: "fill light", min: 0, max: 3, step: 0.05 });
+  lightsFolder.addBinding(params, "fillColor", { label: "fill color" });
+  lightsFolder.addBinding(params, "fillX", { label: "fill X", min: -15, max: 15, step: 0.1 });
+  lightsFolder.addBinding(params, "fillY", { label: "fill Y", min: -15, max: 15, step: 0.1 });
+  lightsFolder.addBinding(params, "fillZ", { label: "fill Z", min: -15, max: 15, step: 0.1 });
+  lightsFolder.addBinding(params, "ambient", { label: "ambient", min: 0, max: 3, step: 0.05 });
+  lightsFolder.addBinding(params, "ambientColor", { label: "ambient color" });
+  lightsFolder.addBinding(params, "showLightHelpers", { label: "show lights" });
+
   let morphUi = null;
   let envBinding = null;
   let customEnvFile = null;
@@ -337,11 +373,6 @@ export function createToolsPanel({
       } else {
         await onEnvironmentChange?.();
       }
-
-      // HDR load zeros studio lights — re-apply saved values afterward.
-      sceneSystem.light.intensity = params.lightIntensity;
-      sceneSystem.ambient.intensity = params.ambient;
-
       modulationUi.refresh();
       pane.refresh();
     },
@@ -393,23 +424,6 @@ export function createToolsPanel({
     .on("change", (ev) => {
       sceneSystem.scene.backgroundBlurriness = ev.value;
     });
-  envFolder.addBinding(params, "lightIntensity", {
-    label: "direct light",
-    min: 0,
-    max: 5,
-    step: 0.1,
-  }).on("change", (ev) => {
-    sceneSystem.light.intensity = ev.value;
-  });
-  envFolder.addBinding(params, "ambient", {
-    label: "ambient",
-    min: 0,
-    max: 3,
-    step: 0.05,
-  }).on("change", (ev) => {
-    sceneSystem.ambient.intensity = ev.value;
-  });
-
   const customEnvFolder = envFolder.addFolder({
     title: "Entorno por imagen",
     expanded: false,

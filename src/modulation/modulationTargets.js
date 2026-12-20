@@ -47,6 +47,26 @@ const DITHER_PARAMS = [
   num("ditherTableB", "blue table", 0, 1, 0.01),
 ];
 
+const COLOR_PARAMS = [
+  num("colorBrightness", "brightness", 0, 200, 1),
+  num("colorContrast", "contrast", 0, 200, 1),
+  num("colorSaturation", "saturation", 0, 200, 1),
+  num("colorThreshold", "threshold", 0, 1, 0.01),
+  num("colorPosterize", "posterize", 0, 16, 1, { integer: true }),
+];
+
+const LIGHT_PARAMS = [
+  num("lightIntensity", "key light", 0, 5, 0.05),
+  num("lightX", "key X", -15, 15, 0.1),
+  num("lightY", "key Y", -15, 15, 0.1),
+  num("lightZ", "key Z", -15, 15, 0.1),
+  num("fillIntensity", "fill light", 0, 3, 0.05),
+  num("fillX", "fill X", -15, 15, 0.1),
+  num("fillY", "fill Y", -15, 15, 0.1),
+  num("fillZ", "fill Z", -15, 15, 0.1),
+  num("ambient", "ambient", 0, 3, 0.05),
+];
+
 /** Only continuous / toggle targets — skip selects (grammar, family, etc.). */
 function modulableOnly(params) {
   return params.filter((p) => p.type === "number" || p.type === "checkbox");
@@ -92,6 +112,16 @@ export const MOD_CATEGORIES = [
     id: "dither",
     label: "Dither",
     getParams: () => DITHER_PARAMS,
+  },
+  {
+    id: "color",
+    label: "Color",
+    getParams: () => COLOR_PARAMS,
+  },
+  {
+    id: "lights",
+    label: "Lights",
+    getParams: () => LIGHT_PARAMS,
   },
 ];
 

@@ -71,15 +71,40 @@ export function createSceneSystem({ mount, loading, getFocusMesh } = {}) {
   });
 
   const light = new THREE.DirectionalLight(0xffffff, params.lightIntensity);
-  light.position.set(4, 8, 6);
+  light.position.set(params.lightX, params.lightY, params.lightZ);
   scene.add(light);
 
-  const fill = new THREE.DirectionalLight(0xaabbcc, 0.35);
-  fill.position.set(-3, 2, -4);
+  const fill = new THREE.DirectionalLight(0xaabbcc, params.fillIntensity);
+  fill.position.set(params.fillX, params.fillY, params.fillZ);
   scene.add(fill);
 
   const ambient = new THREE.AmbientLight(0xffffff, params.ambient);
   scene.add(ambient);
+
+  const lightHelpers = [
+    new THREE.DirectionalLightHelper(light, 0.6),
+    new THREE.DirectionalLightHelper(fill, 0.4),
+  ];
+  for (const helper of lightHelpers) {
+    helper.visible = false;
+    scene.add(helper);
+  }
+
+  // Runs every frame so sliders, LFOs, and HDR switches all agree.
+  function syncLights() {
+    light.intensity = params.lightIntensity;
+    light.position.set(params.lightX, params.lightY, params.lightZ);
+    fill.intensity = params.fillIntensity;
+    fill.position.set(params.fillX, params.fillY, params.fillZ);
+    ambient.intensity = params.ambient;
+    light.color.set(params.lightColor);
+    fill.color.set(params.fillColor);
+    ambient.color.set(params.ambientColor);
+    for (const helper of lightHelpers) {
+      helper.visible = Boolean(params.showLightHelpers);
+      if (helper.visible) helper.update();
+    }
+  }
 
   let grid = null;
   let axes = null;
@@ -165,8 +190,6 @@ export function createSceneSystem({ mount, loading, getFocusMesh } = {}) {
 
     if (currentEnvMap) currentEnvMap.dispose();
     currentEnvMap = envMap;
-    light.intensity = 0;
-    ambient.intensity = 0;
     texture.dispose();
   }
 
@@ -323,8 +346,6 @@ export function createSceneSystem({ mount, loading, getFocusMesh } = {}) {
   function clearEnvironment() {
     scene.environment = null;
     scene.background = new THREE.Color(0x0a0a0c);
-    light.intensity = params.lightIntensity;
-    ambient.intensity = params.ambient;
     currentEnvPath = null;
     disposeCustomEnvUrl();
     clearCustomEnvSource();
@@ -372,6 +393,7 @@ export function createSceneSystem({ mount, loading, getFocusMesh } = {}) {
     ambient,
     vr,
     render() {
+      syncLights();
       // EffectComposer is not WebXR-safe; fall back to stereo render in VR.
       if (renderer.xr.isPresenting) {
         renderer.render(scene, camera);

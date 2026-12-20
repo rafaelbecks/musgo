@@ -3,6 +3,8 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { ColorGradeShader } from "./postprocessing/ColorGradeShader.js";
 import { OrderedDitherPass } from "./postprocessing/OrderedDitherPass.js";
 import { clampDitherPattern, getPatternMatrix, getPatternSize } from "./postprocessing/ditherPatterns.js";
 
@@ -21,6 +23,24 @@ export function createPostProcessing({ renderer, scene, camera, params }) {
   const ditherPass = new OrderedDitherPass(params.ditherMapSize, params.ditherScale);
   composer.addPass(ditherPass);
   composer.addPass(new OutputPass());
+
+  const colorPass = new ShaderPass(ColorGradeShader);
+  composer.addPass(colorPass);
+
+  function syncColor() {
+    const u = colorPass.uniforms;
+    u.brightness.value = params.colorBrightness / 100;
+    u.contrast.value = params.colorContrast / 100;
+    u.saturation.value = params.colorSaturation / 100;
+    u.threshold.value = params.colorThreshold;
+    u.posterize.value = Math.round(params.colorPosterize);
+    colorPass.enabled =
+      params.colorBrightness !== 100 ||
+      params.colorContrast !== 100 ||
+      params.colorSaturation !== 100 ||
+      params.colorThreshold > 0 ||
+      params.colorPosterize >= 2;
+  }
 
   function syncBloom() {
     bloomPass.enabled = params.bloomEnabled;
@@ -94,6 +114,7 @@ export function createPostProcessing({ renderer, scene, camera, params }) {
   function render() {
     syncBloom();
     syncDither();
+    syncColor();
     composer.render();
   }
 

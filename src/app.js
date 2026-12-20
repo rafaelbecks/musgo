@@ -420,8 +420,6 @@ export async function bootApp({
       sceneSystem.rebuildGrid();
       sceneSystem.rebuildAxes();
       await toolsPanel.applyEnvironment();
-      sceneSystem.light.intensity = params.lightIntensity;
-      sceneSystem.ambient.intensity = params.ambient;
       underwaterSystem?.applyParams();
     },
     async openOrganismExternal(file, fileHandle = null) {
