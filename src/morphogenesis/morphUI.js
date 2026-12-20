@@ -1,6 +1,5 @@
 import {
   morphParams,
-  DEFAULT_MORPH_PARAMS,
   SHAPE_LABELS,
   SHAPE_CATEGORY,
   shapesInCategory,
@@ -120,18 +119,7 @@ const MSSG_MODE_OPTIONS = Object.fromEntries(
 
 const MSSG_DOMAIN_OPTIONS = { box: "box", sphere: "sphere", cylinder: "cylinder" };
 
-const MSSG_CREDIT = { method: "DART Lab · Aghaei Meibodi" };
-
-const MSSG_MOTION_KEYS = [
-  "mssgShift",
-  "mssgRotate",
-  "mssgTwist",
-  "mssgWaveAmp",
-  "mssgWaveFreq",
-  "mssgWavePhase",
-  "mssgNoiseAmp",
-  "mssgNoiseScale",
-];
+const MSSG_CREDIT = { method: "DART Lab · skeletal graphs" };
 
 function bind(folder, obj, key, opts, onChange) {
   const input = folder.addBinding(obj, key, opts);
@@ -987,11 +975,7 @@ export async function setupMorphUI(
   bind(mssgMotion, morphParams, "mssgNoiseAmp", { label: "drift", min: 0, max: 0.3, step: 0.005 }, onChange);
   bind(mssgMotion, morphParams, "mssgNoiseScale", { label: "drift scale", min: 0.2, max: 4, step: 0.05 }, onChange);
   bind(mssgMotion, morphParams, "mssgFlow", { label: "flow", min: 0, max: 3, step: 0.05 }, null);
-  mssgMotion.addButton({ title: "Still skeleton" }).on("click", async () => {
-    for (const key of MSSG_MOTION_KEYS) morphParams[key] = DEFAULT_MORPH_PARAMS[key];
-    mssgMotion.refresh();
-    await onChange?.();
-  });
+  bind(mssgMotion, morphParams, "mssgStill", { label: "still skeleton" }, onChange);
 
   const rotFolder = folder.addFolder({ title: "Rotation", expanded: true });
 

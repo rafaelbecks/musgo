@@ -16,6 +16,7 @@ import { buildSkeleton, MSSG_PRESETS, MSSG_LATTICE_PRESETS } from "./skeletons.j
 import { warpSkeleton, hasTimeWarp } from "./warp.js";
 import { makeGrid, distanceField, gaussianBlur3 } from "./field.js";
 import { marchingCubes } from "./marchingCubes.js";
+import { getVertexAdjacency } from "../sculptEngine.js";
 import { MSSG_MODES, MSSG_DOMAINS } from "./constants.js";
 
 let clock = 0;
@@ -23,6 +24,7 @@ let clock = 0;
 export function readMssgParams(params) {
   const preset = MSSG_PRESETS.includes(params.mssgPreset) ? params.mssgPreset : "schwarzP";
   const count = Math.max(1, Math.min(4, Math.round(params.mssgCells ?? 2)));
+  const still = Boolean(params.mssgStill);
   return {
     preset,
     count,
@@ -36,13 +38,13 @@ export function readMssgParams(params) {
     thickness: Math.max(0.005, params.mssgThickness ?? 0.08),
     sigma: Math.max(0, params.mssgSigma ?? 1),
     smooth: Math.max(0, Math.round(params.mssgSmooth ?? 0)),
-    shift: params.mssgShift ?? 0,
-    rotate: params.mssgRotate ?? 0,
-    twist: params.mssgTwist ?? 0,
-    waveAmp: Math.max(0, params.mssgWaveAmp ?? 0),
+    shift: still ? 0 : params.mssgShift ?? 0,
+    rotate: still ? 0 : params.mssgRotate ?? 0,
+    twist: still ? 0 : params.mssgTwist ?? 0,
+    waveAmp: still ? 0 : Math.max(0, params.mssgWaveAmp ?? 0),
     waveFreq: Math.max(0.1, params.mssgWaveFreq ?? 1),
     wavePhase: params.mssgWavePhase ?? 0,
-    noiseAmp: Math.max(0, params.mssgNoiseAmp ?? 0),
+    noiseAmp: still ? 0 : Math.max(0, params.mssgNoiseAmp ?? 0),
     noiseScale: Math.max(0.05, params.mssgNoiseScale ?? 1),
   };
 }
@@ -189,35 +191,14 @@ function buildScalarField(cfg, skeleton) {
 }
 
 /** Taubin λ|μ smoothing (no shrink); boundary vertices stay pinned. */
-function smoothMesh(positions, indices, passes, pinned) {
-  if (!passes) return;
+function smoothMesh(positions, adjacency, passes, pinned) {
   const count = positions.length / 3;
-  const degree = new Uint32Array(count + 1);
-  for (let t = 0; t < indices.length; t += 3) {
-    for (let k = 0; k < 3; k++) degree[indices[t + k]] += 2;
-  }
-  const start = new Uint32Array(count + 1);
-  for (let i = 0; i < count; i++) start[i + 1] = start[i] + degree[i];
-  const fill = start.slice(0, count);
-  const nbr = new Uint32Array(start[count]);
-  for (let t = 0; t < indices.length; t += 3) {
-    const a = indices[t];
-    const b = indices[t + 1];
-    const c = indices[t + 2];
-    nbr[fill[a]++] = b;
-    nbr[fill[a]++] = c;
-    nbr[fill[b]++] = a;
-    nbr[fill[b]++] = c;
-    nbr[fill[c]++] = a;
-    nbr[fill[c]++] = b;
-  }
   const tmp = new Float32Array(positions.length);
   const step = (factor) => {
     for (let i = 0; i < count; i++) {
-      const s = start[i];
-      const e = start[i + 1];
+      const ring = adjacency[i];
       const o = i * 3;
-      if (pinned?.[i] || e === s) {
+      if (pinned?.[i] || !ring.length) {
         tmp[o] = positions[o];
         tmp[o + 1] = positions[o + 1];
         tmp[o + 2] = positions[o + 2];
@@ -226,13 +207,13 @@ function smoothMesh(positions, indices, passes, pinned) {
       let sx = 0;
       let sy = 0;
       let sz = 0;
-      for (let k = s; k < e; k++) {
-        const j = nbr[k] * 3;
+      for (const n of ring) {
+        const j = n * 3;
         sx += positions[j];
         sy += positions[j + 1];
         sz += positions[j + 2];
       }
-      const inv = 1 / (e - s);
+      const inv = 1 / ring.length;
       tmp[o] = positions[o] + factor * (sx * inv - positions[o]);
       tmp[o + 1] = positions[o + 1] + factor * (sy * inv - positions[o + 1]);
       tmp[o + 2] = positions[o + 2] + factor * (sz * inv - positions[o + 2]);
@@ -318,8 +299,8 @@ function boxProjectUVs(positions, normals, unit) {
 }
 
 /**
- * Raw MSSG mesh in lattice units plus the warped skeleton (no three.js).
- * @returns {{ positions: Float32Array, indices: Uint32Array, skeleton: object, warped: { a: Float32Array, b: Float32Array }, cfg: object, ms: number }}
+ * Raw (unsmoothed) MSSG mesh in lattice units plus the warped skeleton.
+ * @returns {{ positions: Float32Array, indices: Uint32Array, skeleton: object, warped: { a: Float32Array, b: Float32Array }, cfg: object, t0: number }}
  */
 export function solveMssg(params) {
   const t0 = performance.now();
@@ -332,21 +313,25 @@ export function solveMssg(params) {
   if (getDistances(cfg, skeleton, warped, closed)) {
     const g = buildScalarField(cfg, skeleton);
     ({ positions, indices } = marchingCubes(g, cache.grid));
-    if (cfg.smooth && positions.length) {
-      smoothMesh(positions, indices, cfg.smooth, closed ? null : pinnedOnGrid(positions, cache.grid));
-    }
   }
-  return { positions, indices, skeleton, warped, cfg, ms: performance.now() - t0 };
+  return { positions, indices, skeleton, warped, cfg, t0 };
 }
 
 export function createMssgGeometry(extent, params) {
-  const { positions, indices, skeleton, warped, cfg, ms } = solveMssg(params);
+  const { positions, indices, skeleton, warped, cfg, t0 } = solveMssg(params);
   const { min, max } = skeleton.box;
   const center = [0, 1, 2].map((i) => (min[i] + max[i]) * 0.5);
   const span = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
   const scale = Math.max(0.1, extent * (params.envelopeRadius ?? 1)) / span;
 
   const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  if (cfg.smooth && positions.length) {
+    const pinned = cfg.mode === "wall" ? pinnedOnGrid(positions, cache.grid) : null;
+    smoothMesh(positions, getVertexAdjacency(geometry), cfg.smooth, pinned);
+  }
+
   const unit = span / cfg.unitCells;
   const local = positions;
   const uvSource = new Float32Array(local);
@@ -355,8 +340,6 @@ export function createMssgGeometry(extent, params) {
     local[i + 1] = (local[i + 1] - center[1]) * scale;
     local[i + 2] = (local[i + 2] - center[2]) * scale;
   }
-  geometry.setAttribute("position", new THREE.BufferAttribute(local, 3));
-  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   geometry.computeVertexNormals();
   geometry.setAttribute(
     "uv",
@@ -385,7 +368,7 @@ export function createMssgGeometry(extent, params) {
 
   const tris = indices.length / 3;
   params.mssgStatus = tris
-    ? `${(local.length / 3) | 0} verts · ${tris} tris · ${ms.toFixed(0)} ms`
+    ? `${(local.length / 3) | 0} verts · ${tris} tris · ${(performance.now() - t0).toFixed(0)} ms`
     : "empty — iso outside field";
   return geometry;
 }

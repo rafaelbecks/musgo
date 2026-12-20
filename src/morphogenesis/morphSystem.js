@@ -169,6 +169,7 @@ const EXPORT_PARAM_KEYS = [
   "mssgWavePhase",
   "mssgNoiseAmp",
   "mssgNoiseScale",
+  "mssgStill",
   "modelFile",
   "noiseAmplitude",
   "noiseScale",

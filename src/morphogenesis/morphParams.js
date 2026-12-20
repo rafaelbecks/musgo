@@ -197,6 +197,7 @@ export const morphParams = {
   mssgNoiseAmp: 0,
   mssgNoiseScale: 1,
   mssgFlow: 1,
+  mssgStill: false,
   mssgShowSkeleton: true,
   mssgStatus: "",
   rotationX: 0,

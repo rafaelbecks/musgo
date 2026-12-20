@@ -182,6 +182,7 @@ const SHAPE_SPECIFIC = {
     num("mssgNoiseAmp", "drift", 0, 0.3, 0.005),
     num("mssgNoiseScale", "drift scale", 0.2, 4, 0.05),
     num("mssgFlow", "flow", 0, 3, 0.05),
+    checkbox("mssgStill", "still skeleton"),
     checkbox("mssgShowSkeleton", "show skeleton"),
   ],
   model: [],
