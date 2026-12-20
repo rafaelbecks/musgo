@@ -44,7 +44,6 @@ const VIEWER_KEYS = [
   "showGrid",
   "showAxes",
   "gridSize",
-  "chamberFocusDistance",
   "autoRotate",
   "rotateSpeed",
   "fpMove",

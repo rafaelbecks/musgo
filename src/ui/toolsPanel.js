@@ -61,16 +61,8 @@ export function createToolsPanel({
   morphSystem,
   sceneSystem,
   morphUiHooks,
-  externalBridge,
-  onAnalyze,
-  onPitchChange,
-  onPlaybackChange,
-  onMidiNoteOn,
-  onMidiNoteOff,
-  onCopyForSuperCollider,
   onRefresh,
   onEnvironmentChange,
-  onChamberGraphChange,
   underwaterSystem,
 }) {
   const pane = new Pane({ container });
@@ -90,11 +82,11 @@ export function createToolsPanel({
   ]);
 
   const morphTab = tab.pages[0];
-  const soundTab = tab.pages[1];
+  const modulationTab = tab.pages[1];
   const settingsTab = tab.pages[2];
   const viewTab = settingsTab;
 
-  const modulationUi = setupModulationUI(soundTab, { pane });
+  const modulationUi = setupModulationUI(modulationTab, { pane });
 
 
   const viewFolder = viewTab.addFolder({ title: "Viewer", expanded: true });
@@ -105,13 +97,6 @@ export function createToolsPanel({
     max: 100,
     step: 1,
   }).on("change", () => sceneSystem.rebuildGrid());
-
-  viewFolder.addBinding(params, "chamberFocusDistance", {
-    label: "chamber zoom",
-    min: 0.4,
-    max: 3,
-    step: 0.05,
-  });
 
   viewFolder.addBinding(params, "autoRotate", { label: "auto rotate" }).on("change", (ev) => {
     sceneSystem.controls.autoRotate = ev.value;
@@ -612,93 +597,6 @@ export function createToolsPanel({
     .addButton({ title: "Set light from camera (L)" })
     .on("click", () => underwaterSystem?.setLightFromCamera());
 
-  // Hidden panels: Acoustics, Playback, SuperCollider, External bridge
-  const pitchBinding = { refresh: () => {} };
-  const bridgeParams = {
-    enabled: false,
-    url: "ws://localhost:57120",
-    autoSend: false,
-  };
-
-  /*
-  const acousticFolder = soundTab.addFolder({ title: "Acoustics", expanded: false });
-  acousticFolder.addBinding(params, "autoAnalyze", { label: "auto analyze" });
-  const pitchBinding = acousticFolder.addBinding(params, "pitchMultiplier", {
-    label: "pitch mult",
-    min: 0.25,
-    max: 8,
-    step: 0.25,
-  });
-  pitchBinding.on("change", () => onPitchChange?.());
-  acousticFolder
-    .addBinding(params, "showChamberGraph", { label: "3d chamber graph" })
-    .on("change", () => onChamberGraphChange?.());
-  acousticFolder.addButton({ title: "Analyze shape" }).on("click", () => onAnalyze?.());
-
-  const playbackFolder = soundTab.addFolder({ title: "Playback", expanded: false });
-  playbackFolder
-    .addBinding(params, "playMode", {
-      label: "mode",
-      options: { drone: "drone", trigger: "trigger (ADSR)" },
-    })
-    .on("change", () => {
-      syncEnvelopeFolder();
-      onPlaybackChange?.();
-    });
-
-  const envControlsFolder = playbackFolder.addFolder({ title: "Envelope (trigger)", expanded: false });
-  envControlsFolder.addBinding(params, "envAttack", {
-    label: "attack",
-    min: 0.001,
-    max: 2,
-    step: 0.01,
-  }).on("change", () => onPlaybackChange?.());
-  envControlsFolder.addBinding(params, "envDecay", {
-    label: "decay",
-    min: 0.001,
-    max: 2,
-    step: 0.01,
-  }).on("change", () => onPlaybackChange?.());
-  envControlsFolder.addBinding(params, "envSustain", {
-    label: "sustain",
-    min: 0,
-    max: 1,
-    step: 0.01,
-  }).on("change", () => onPlaybackChange?.());
-  envControlsFolder.addBinding(params, "envRelease", {
-    label: "release",
-    min: 0.001,
-    max: 4,
-    step: 0.01,
-  }).on("change", () => onPlaybackChange?.());
-
-  function syncEnvelopeFolder() {
-    const trigger = params.playMode === "trigger";
-    envControlsFolder.hidden = !trigger;
-  }
-  syncEnvelopeFolder();
-
-  const scFolder = soundTab.addFolder({ title: "SuperCollider", expanded: false });
-  scFolder.addButton({ title: "Copy model JSON" }).on("click", () => {
-    onCopyForSuperCollider?.();
-  });
-
-  const bridgeFolder = soundTab.addFolder({ title: "External bridge", expanded: false });
-  const bridgeParams = {
-    enabled: false,
-    url: "ws://localhost:57120",
-    autoSend: false,
-  };
-
-  bridgeFolder.addBinding(bridgeParams, "enabled", { label: "connect" }).on("change", (ev) => {
-    externalBridge.setEnabled(ev.value);
-  });
-  bridgeFolder.addBinding(bridgeParams, "url", { label: "WebSocket URL" }).on("change", (ev) => {
-    externalBridge.setUrl(ev.value);
-  });
-  bridgeFolder.addBinding(bridgeParams, "autoSend", { label: "auto send" });
-  */
-
   // --- Settings: WebMIDI + CC mapping ---
   const midiFolder = settingsTab.addFolder({ title: "WebMIDI", expanded: false });
   const midiParams = {
@@ -828,12 +726,10 @@ export function createToolsPanel({
       midiParams.status = `note on · vel ${ev.velocity}`;
       midiStatusBinding?.refresh();
       midiNoteBinding?.refresh();
-      onMidiNoteOn?.(ev);
     },
     onNoteOff: (ev) => {
       midiParams.status = `note off · ${midiNoteName(ev.note)}`;
       midiStatusBinding?.refresh();
-      onMidiNoteOff?.(ev);
     },
     onMessage: (ev) => {
       if (!midiDebug) return;
@@ -1449,10 +1345,8 @@ export function createToolsPanel({
 
   return {
     pane,
-    bridgeParams,
     midiParams,
     ready: morphUiReady,
-    refreshPitch: () => pitchBinding.refresh(),
     refreshModulation: () => modulationUi.refresh(),
     refreshModelTexture: async () => {
       await morphUiReady;

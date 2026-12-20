@@ -142,7 +142,6 @@ export const params = {
   bgBlur: 0,
   showGrid: false,
   showAxes: false,
-  showChamberGraph: false,
   gridSize: 20,
   gridDivisions: 20,
   moveSpeed: 2,
@@ -166,14 +165,6 @@ export const params = {
   ditherTableR: 0,
   ditherTableG: 0,
   ditherTableB: 0,
-  autoAnalyze: false,
-  chamberFocusDistance: 1.15,
-  pitchMultiplier: 1,
-  playMode: "drone",
-  envAttack: 0.02,
-  envDecay: 0.1,
-  envSustain: 0.75,
-  envRelease: 0.45,
   webMidiEnabled: false,
 
   // Underwater — water volume around organism (no pool walls) + caustics
@@ -228,7 +219,6 @@ const ORGANISM_PARAM_DEFAULT_KEYS = [
   "showGrid",
   "showAxes",
   "gridSize",
-  "chamberFocusDistance",
   "autoRotate",
   "rotateSpeed",
   "fpMove",
@@ -255,5 +245,3 @@ const ORGANISM_PARAM_DEFAULT_KEYS = [
 export const ORGANISM_PARAM_DEFAULTS = Object.freeze(
   Object.fromEntries(ORGANISM_PARAM_DEFAULT_KEYS.map((k) => [k, params[k]]))
 );
-
-export const BRIDGE_DEFAULT_URL = "ws://localhost:57120";

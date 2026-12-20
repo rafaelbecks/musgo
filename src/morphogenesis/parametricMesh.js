@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 /**
- * Build a indexed parametric mesh with UV.u as the ring parameter for chamber analysis.
+ * Build an indexed parametric mesh with UV.u as the ring parameter.
  */
 export function buildParametricMesh({
   evaluate,

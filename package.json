@@ -1,20 +1,14 @@
 {
   "name": "musgo",
   "version": "0.1.0",
-  "description": "Playground for generative organisms — morphogenesis, textures, .organism state, and torus-oriented acoustic analysis",
+  "description": "Playground for generative organisms — morphogenesis, sculpting, textures, and .organism state",
   "type": "module",
   "scripts": {
     "start": "serve . -p 9990",
-    "bridge": "node bridge/server.js",
-    "bridge:test": "node bridge/test-osc.js",
     "convert:env": "bash scripts/convert-env-raw.sh"
   },
   "author": "Rafael Becerra",
   "license": "MIT",
-  "dependencies": {
-    "node-osc": "^11.6.0",
-    "ws": "^8.18.0"
-  },
   "devDependencies": {
     "serve": "^14.2.1"
   }

@@ -33,7 +33,7 @@ function createSingleCatenoidGeometry(extent, params, cfg) {
   const uSeg = Math.max(24, Math.floor(params.shapeSegments));
   const vSeg = Math.max(12, Math.floor(cfg.vSegments));
 
-  const geometry = buildParametricMesh({
+  return buildParametricMesh({
     uSegments: uSeg,
     vSegments: vSeg,
     uMin: 0,
@@ -42,18 +42,6 @@ function createSingleCatenoidGeometry(extent, params, cfg) {
     vMax: cfg.span,
     evaluate: (u, v) => evaluateCatenoid(u, v, scale, cfg.deform, cfg.twist),
   });
-
-  attachCatenoidAcousticLayout(geometry, {
-    mode: "catenoid",
-    segments: [
-      { kind: "bell", a0: 0, a1: 0.42 },
-      { kind: "neck", a0: 0.42, a1: 0.58 },
-      { kind: "bell", a0: 0.58, a1: 1 },
-    ],
-    axialLength: 2 * cfg.span * scale,
-  });
-
-  return geometry;
 }
 
 function createStackedCatenoidsGeometry(extent, params, cfg) {
@@ -64,7 +52,7 @@ function createStackedCatenoidsGeometry(extent, params, cfg) {
   const connectorSpan = cfg.span * cfg.stackSpacing;
   const layout = buildOrganismLayout(bellCount, cfg.span, connectorSpan);
 
-  const geometry = buildParametricMesh({
+  return buildParametricMesh({
     uSegments: uSeg,
     vSegments: axialSeg,
     uMin: 0,
@@ -83,18 +71,6 @@ function createStackedCatenoidsGeometry(extent, params, cfg) {
       };
     },
   });
-
-  attachCatenoidAcousticLayout(geometry, {
-    mode: "stacked",
-    segments: layout.segments.map((seg) => ({
-      kind: seg.kind === "connector" ? "neck" : "bell",
-      a0: seg.a0 / layout.total,
-      a1: seg.a1 / layout.total,
-    })),
-    axialLength: layout.total * scale,
-  });
-
-  return geometry;
 }
 
 function buildOrganismLayout(bellCount, span, connectorSpan) {
@@ -130,16 +106,6 @@ function axialToCatenoidV(axial, segments, span) {
   }
 
   return span;
-}
-
-function attachCatenoidAcousticLayout(geometry, { mode, segments, axialLength }) {
-  geometry.userData.acousticLayout = {
-    kind: "catenoids",
-    mode,
-    linearChain: true,
-    axialLength,
-    segments,
-  };
 }
 
 function evaluateCatenoid(u, v, scale, deform, twist) {
