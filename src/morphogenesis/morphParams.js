@@ -17,11 +17,9 @@ export const SHAPE_PRIMITIVES = [
   "cube",
   "circle",
   "uvSphere",
-  "icosphere",
   "cylinder",
   "cone",
   "torus",
-  "grid",
   "torusknot",
 ];
 
@@ -48,11 +46,9 @@ export const SHAPE_LABELS = {
   cube: "cube",
   circle: "circle",
   uvSphere: "UV sphere",
-  icosphere: "icosphere",
   cylinder: "cylinder",
   cone: "cone",
   torus: "torus",
-  grid: "grid",
   torusknot: "torus knot",
   catenoids: "catenoids",
   gielis: "Gielis superformula",
@@ -79,7 +75,6 @@ export const morphParams = {
   torusTube: 0.35,
   circleVertices: 32,
   sphereRings: 16,
-  icosphereDetail: 2,
   cylinderRadius: 1,
   cylinderDepth: 2,
   cylinderVertices: 32,
@@ -87,8 +82,6 @@ export const morphParams = {
   coneRadius2: 0,
   coneDepth: 2,
   coneVertices: 32,
-  gridSubdivX: 10,
-  gridSubdivY: 10,
   torusKnotRadius: 1,
   torusKnotTube: 0.35,
   torusKnotTubularSegments: 512,
@@ -252,6 +245,8 @@ export function clampMorphParams() {
   if (morphParams.shape === "lopezros") {
     morphParams.shape = "catenoids";
   }
+  if (morphParams.shape === "grid") morphParams.shape = "plane";
+  if (morphParams.shape === "icosphere") morphParams.shape = "uvSphere";
   if (!isExperimental() && morphParams.shape === "lenia") {
     morphParams.shape = "torus";
   }
@@ -264,7 +259,6 @@ export function clampMorphParams() {
   morphParams.torusKnotQ = Math.max(1, Math.round(morphParams.torusKnotQ));
   morphParams.circleVertices = Math.max(3, Math.min(128, Math.round(morphParams.circleVertices)));
   morphParams.sphereRings = Math.max(2, Math.min(64, Math.round(morphParams.sphereRings)));
-  morphParams.icosphereDetail = Math.max(0, Math.min(5, Math.round(morphParams.icosphereDetail)));
   morphParams.cylinderRadius = Math.max(0.05, Math.min(3, morphParams.cylinderRadius));
   morphParams.cylinderDepth = Math.max(0.05, Math.min(6, morphParams.cylinderDepth));
   morphParams.cylinderVertices = Math.max(
@@ -275,8 +269,6 @@ export function clampMorphParams() {
   morphParams.coneRadius2 = Math.max(0, Math.min(3, morphParams.coneRadius2));
   morphParams.coneDepth = Math.max(0.05, Math.min(6, morphParams.coneDepth));
   morphParams.coneVertices = Math.max(3, Math.min(128, Math.round(morphParams.coneVertices)));
-  morphParams.gridSubdivX = Math.max(1, Math.min(128, Math.round(morphParams.gridSubdivX)));
-  morphParams.gridSubdivY = Math.max(1, Math.min(128, Math.round(morphParams.gridSubdivY)));
   if (!["catenoid", "stacked"].includes(morphParams.catenoidMode)) {
     morphParams.catenoidMode =
       morphParams.catenoidMode === "stacked catenoids" ? "stacked" : "catenoid";

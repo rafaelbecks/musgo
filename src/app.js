@@ -27,6 +27,7 @@ import {
 import { updateMidiSmoothing } from "./midi/midiCamera.js";
 import { createHelpModal } from "./ui/helpModal.js";
 import { createExamplesModal } from "./ui/examplesModal.js";
+import { createPrimitiveWizard } from "./ui/primitiveWizard.js";
 import { createFotogrametriasModal } from "./ui/fotogrametriasModal.js";
 import { createAppMenu } from "./ui/appMenu.js";
 import { createHistoryModal } from "./ui/historyModal.js";
@@ -125,6 +126,7 @@ export async function bootApp({
     morphSystem,
     sceneSystem,
     morphUiHooks,
+    onPickPrimitive: () => primitiveWizard.open(morphParams.shape),
     onEnvironmentChange: async () => {
       await toolsPanel.applyEnvironment();
     },
@@ -153,6 +155,21 @@ export async function bootApp({
       }
     },
   });
+
+  const primitiveWizard = createPrimitiveWizard({
+    onSelect: async (shape) => {
+      await toolsPanel.selectShape(shape);
+      underwaterSystem?.refreshFromMorph();
+    },
+    onImport: async (file) => {
+      await toolsPanel.importModel(file);
+      underwaterSystem?.refreshFromMorph();
+    },
+  });
+
+  async function newOrganism() {
+    if (await toolsPanel.newOrganism()) primitiveWizard.open();
+  }
 
   const fotogrametriasModal = createFotogrametriasModal({
     loading,
@@ -190,7 +207,7 @@ export async function bootApp({
 
   appMenu = createAppMenu({
     actions: {
-      new: () => toolsPanel.newOrganism(),
+      new: () => newOrganism(),
       open: () => toolsPanel.openOrganism(),
       save: () => toolsPanel.saveOrganism(),
       saveAs: () => toolsPanel.saveOrganismAs(),
@@ -281,6 +298,12 @@ export async function bootApp({
 
     if (typing) return;
 
+    if (ev.code === "KeyJ" && ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.shiftKey) {
+      ev.preventDefault();
+      primitiveWizard.toggleCollection();
+      return;
+    }
+
     if (ev.key === "o" || ev.key === "O") {
       ev.preventDefault();
       toolsPanel.openOrganism().catch((err) => {
@@ -293,7 +316,7 @@ export async function bootApp({
 
     if (ev.key === "n" || ev.key === "N") {
       ev.preventDefault();
-      toolsPanel.newOrganism().catch((err) => {
+      newOrganism().catch((err) => {
         console.error("[organism] new failed", err);
         window.alert(err?.message || "Failed to create new specimen.");
       });
@@ -346,6 +369,9 @@ export async function bootApp({
     markOrganismBaseline();
   }
   if (!isOrganismHistoryReady()) anchorOrganismHistory("Inicio");
+  if (!pendingOrganismFile && !pendingModelFile && !pendingImportSrc && !pendingImportPrompt) {
+    primitiveWizard.open();
+  }
 
   const clock = { elapsed: 0 };
   let lastShape = morphParams.shape;

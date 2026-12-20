@@ -1,9 +1,8 @@
 import {
   morphParams,
   SHAPE_LABELS,
-  SHAPE_CATEGORY,
-  shapesInCategory,
 } from "./morphParams.js";
+import { applyPrimitivePreset } from "./primitivePresets.js";
 import { MSSG_PRESET_LABELS } from "./mssg/skeletons.js";
 import { MSSG_MODE_LABELS } from "./mssg/constants.js";
 import { isExperimental } from "../features.js";
@@ -131,7 +130,7 @@ export async function setupMorphUI(
   container,
   morphSystem,
   onChange,
-  { onGlassEnable, onOrganismLoaded, refreshPane, pane } = {}
+  { onGlassEnable, onOrganismLoaded, onPickPrimitive, refreshPane, pane } = {}
 ) {
   const folder = container;
   if (pane) {
@@ -231,10 +230,8 @@ export async function setupMorphUI(
     const isModel = shape === "model";
     shapeFolders.circle.hidden = shape !== "circle";
     shapeFolders.uvSphere.hidden = shape !== "uvSphere";
-    shapeFolders.icosphere.hidden = shape !== "icosphere";
     shapeFolders.cylinder.hidden = shape !== "cylinder";
     shapeFolders.cone.hidden = shape !== "cone";
-    shapeFolders.grid.hidden = shape !== "grid";
     shapeFolders.torus.hidden = shape !== "torus";
     shapeFolders.knot.hidden = shape !== "torusknot";
     shapeFolders.catenoids.hidden = shape !== "catenoids";
@@ -260,72 +257,23 @@ export async function setupMorphUI(
         shape === "lenia" ||
         shape === "mssg" ||
         shape === "circle" ||
-        shape === "icosphere" ||
         shape === "cylinder" ||
-        shape === "cone" ||
-        shape === "grid";
+        shape === "cone";
     }
     if (noiseTargetInput) noiseTargetInput.hidden = shape !== "dla";
     syncLeniaRingVisibility?.();
     syncModelTextureFolder?.();
   }
 
-  const primitivePick = {
-    category: SHAPE_CATEGORY[morphParams.shape] === "systems" ? "systems" : "shapes",
-  };
-  let shapeInput = null;
-  let categoryInput = null;
   let syncingSceneUi = false;
   const primitiveFolder = folder.addFolder({ title: "Primitive", expanded: true });
-
-  function shapeOptions(category) {
-    return Object.fromEntries(
-      shapesInCategory(category).map((id) => [SHAPE_LABELS[id] ?? id, id])
-    );
-  }
-
-  function rebuildShapeInput() {
-    shapeInput?.dispose();
-    const options = shapeOptions(primitivePick.category);
-    const values = Object.values(options);
-    if (!values.includes(morphParams.shape)) morphParams.shape = values[0] || "torus";
-    shapeInput = primitiveFolder.addBinding(morphParams, "shape", {
-      label: "primitive",
-      options,
-    });
-    shapeInput.on("change", async () => {
-      if (syncingSceneUi) return;
-      syncShapeFolders();
-      await onChange?.();
-      if (morphParams.shape === "model") {
-        morphSystem.preferTexturedModelView();
-        syncModelTextureFolder?.();
-      }
-    });
-  }
+  const primitiveButton = primitiveFolder
+    .addButton({ title: SHAPE_LABELS[morphParams.shape] ?? morphParams.shape, label: "primitive" })
+    .on("click", () => onPickPrimitive?.());
 
   function syncPrimitivePick() {
-    primitivePick.category =
-      SHAPE_CATEGORY[morphParams.shape] === "systems" ? "systems" : "shapes";
-    syncingSceneUi = true;
-    categoryInput?.refresh();
-    rebuildShapeInput();
-    syncingSceneUi = false;
+    primitiveButton.title = SHAPE_LABELS[morphParams.shape] ?? morphParams.shape;
   }
-
-  categoryInput = primitiveFolder.addBinding(primitivePick, "category", {
-    label: "category",
-    options: { Shapes: "shapes", Systems: "systems" },
-  });
-  categoryInput.on("change", async () => {
-    if (syncingSceneUi) return;
-    const values = shapesInCategory(primitivePick.category);
-    if (!values.includes(morphParams.shape)) morphParams.shape = values[0] || "torus";
-    rebuildShapeInput();
-    syncShapeFolders();
-    await onChange?.();
-  });
-  rebuildShapeInput();
 
   modelFolder = folder.addFolder({ title: "Model collection", expanded: true });
   buildModelControls();
@@ -363,15 +311,6 @@ export async function setupMorphUI(
     morphParams,
     "sphereRings",
     { label: "rings", min: 2, max: 64, step: 1 },
-    onChange
-  );
-
-  shapeFolders.icosphere = folder.addFolder({ title: "Icosphere", expanded: true });
-  bind(
-    shapeFolders.icosphere,
-    morphParams,
-    "icosphereDetail",
-    { label: "subdivisions", min: 0, max: 5, step: 1 },
     onChange
   );
 
@@ -425,22 +364,6 @@ export async function setupMorphUI(
     morphParams,
     "coneVertices",
     { label: "vertices", min: 3, max: 128, step: 1 },
-    onChange
-  );
-
-  shapeFolders.grid = folder.addFolder({ title: "Grid", expanded: true });
-  bind(
-    shapeFolders.grid,
-    morphParams,
-    "gridSubdivX",
-    { label: "x subdivisions", min: 1, max: 128, step: 1 },
-    onChange
-  );
-  bind(
-    shapeFolders.grid,
-    morphParams,
-    "gridSubdivY",
-    { label: "y subdivisions", min: 1, max: 128, step: 1 },
     onChange
   );
 
@@ -1627,7 +1550,7 @@ export async function setupMorphUI(
 
   async function newOrganism() {
     commitOrganismHistoryNow();
-    if (!confirmDiscardUnsavedChanges()) return;
+    if (!confirmDiscardUnsavedChanges()) return false;
     await runWithoutOrganismHistory(async () => {
       await createNewOrganism();
       try {
@@ -1638,6 +1561,7 @@ export async function setupMorphUI(
       }
     });
     console.info("[organism] new specimen");
+    return true;
   }
 
   async function saveOrganismFile({ forcePicker = false } = {}) {
@@ -1673,6 +1597,18 @@ export async function setupMorphUI(
       syncOrganismDirty();
     },
     applyFeatureFlag,
+    async selectShape(shape) {
+      applyPrimitivePreset(morphParams, shape);
+      morphParams.shape = shape;
+      syncPrimitivePick();
+      syncShapeFolders();
+      refreshPane?.();
+      await onChange?.();
+      if (shape === "model") {
+        morphSystem.preferTexturedModelView();
+        syncModelTextureFolder?.();
+      }
+    },
     refreshModelTexture: () => syncModelTextureFolder(),
     openOrganism,
     newOrganism,

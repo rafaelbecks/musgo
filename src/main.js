@@ -182,7 +182,7 @@ function setupFileDrop() {
     const wasFileDrag = isFileDrag(e);
     fileDragDepth = 0;
     document.body.classList.remove("musgo-file-dragover");
-    if (!wasFileDrag) return;
+    if (!wasFileDrag || e.defaultPrevented) return;
     e.preventDefault();
     fileFromDropEvent(e)
       .then(({ file, fileHandle }) => openExternalFile(file, fileHandle))

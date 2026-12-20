@@ -35,12 +35,6 @@ export function createMorphGeometry(shape, extent, params = morphParams) {
         Math.max(2, Math.floor(params.sphereRings ?? 16))
       );
 
-    case "icosphere":
-      return new THREE.IcosahedronGeometry(
-        size * 0.5,
-        Math.max(0, Math.floor(params.icosphereDetail ?? 2))
-      );
-
     case "cylinder": {
       const radius = size * 0.5 * (params.cylinderRadius ?? 1);
       const depth = size * (params.cylinderDepth ?? 2) * 0.5;
@@ -57,14 +51,6 @@ export function createMorphGeometry(shape, extent, params = morphParams) {
       const heightSeg = Math.max(1, Math.floor(segments / 16));
       return new THREE.CylinderGeometry(radiusTop, radiusBottom, depth, radial, heightSeg);
     }
-
-    case "grid":
-      return new THREE.PlaneGeometry(
-        size,
-        size,
-        Math.max(1, Math.floor(params.gridSubdivX ?? 10)),
-        Math.max(1, Math.floor(params.gridSubdivY ?? 10))
-      );
 
     case "torus": {
       const major = size * 0.5;

@@ -51,7 +51,6 @@ const SHAPE_SPECIFIC = {
   cube: [],
   circle: [num("circleVertices", "vertices", 3, 128, 1)],
   uvSphere: [num("sphereRings", "rings", 2, 64, 1)],
-  icosphere: [num("icosphereDetail", "subdivisions", 0, 5, 1)],
   cylinder: [
     num("cylinderRadius", "radius", 0.05, 3, 0.01),
     num("cylinderDepth", "depth", 0.05, 6, 0.01),
@@ -62,10 +61,6 @@ const SHAPE_SPECIFIC = {
     num("coneRadius2", "radius 2", 0, 3, 0.01),
     num("coneDepth", "depth", 0.05, 6, 0.01),
     num("coneVertices", "vertices", 3, 128, 1),
-  ],
-  grid: [
-    num("gridSubdivX", "x subdivisions", 1, 128, 1),
-    num("gridSubdivY", "y subdivisions", 1, 128, 1),
   ],
   torus: [num("torusTube", "tube", 0.05, 0.8, 0.01)],
   torusknot: [

@@ -63,6 +63,7 @@ export function createToolsPanel({
   morphUiHooks,
   onRefresh,
   onEnvironmentChange,
+  onPickPrimitive,
   underwaterSystem,
 }) {
   const pane = new Pane({ container });
@@ -310,6 +311,7 @@ export function createToolsPanel({
     morphUi?.refreshModelTexture?.();
   }, {
     pane,
+    onPickPrimitive,
     onGlassEnable: () => {
       if (params.wireframe) {
         params.wireframe = false;
@@ -1380,6 +1382,10 @@ export function createToolsPanel({
     async newOrganism() {
       await morphUiReady;
       return morphUi.newOrganism();
+    },
+    async selectShape(shape) {
+      await morphUiReady;
+      return morphUi.selectShape(shape);
     },
     async saveOrganism() {
       await morphUiReady;
