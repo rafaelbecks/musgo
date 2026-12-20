@@ -14,6 +14,8 @@ import {
   NOISE_TARGETS,
 } from "../morphogenesis/dla/constants.js";
 import { LENIA_PRESET_IDS } from "../morphogenesis/lenia/presets.js";
+import { MSSG_PRESETS } from "../morphogenesis/mssg/skeletons.js";
+import { MSSG_MODES, MSSG_DOMAINS } from "../morphogenesis/mssg/constants.js";
 
 const GIELIS_FAMILY_OPTIONS = ["superellipse", "superrose", "superspiral"];
 const GIELIS_PHI_MODE_OPTIONS = ["latitude", "full"];
@@ -158,6 +160,29 @@ const SHAPE_SPECIFIC = {
     num("leniaThreshold", "threshold", 0.01, 0.4, 0.01),
     num("leniaThickness", "thickness", 0.05, 1.5, 0.05),
     num("leniaSpeed", "speed", 0.1, 4, 0.1),
+  ],
+  mssg: [
+    select("mssgPreset", "skeleton", MSSG_PRESETS),
+    select("mssgMode", "surface", MSSG_MODES),
+    select("mssgDomain", "domain", MSSG_DOMAINS),
+    num("mssgCells", "cells / count", 1, 4, 1),
+    num("mssgResolution", "resolution", 16, 96, 1),
+    num("mssgIso", "iso τ", -0.6, 0.6, 0.005),
+    num("mssgWeight", "B weight", 0.5, 2, 0.01),
+    checkbox("mssgNormalize", "normalized field"),
+    num("mssgThickness", "shell thickness", 0.01, 0.4, 0.005),
+    num("mssgSigma", "field smoothing", 0, 3, 0.05),
+    num("mssgSmooth", "mesh smoothing", 0, 4, 1),
+    num("mssgShift", "shift B", -0.5, 0.5, 0.005),
+    num("mssgRotate", "rotate B", -Math.PI, Math.PI, 0.01),
+    num("mssgTwist", "twist", -Math.PI * 2, Math.PI * 2, 0.01),
+    num("mssgWaveAmp", "counter-wave", 0, 0.25, 0.005),
+    num("mssgWaveFreq", "wave freq", 0.25, 4, 0.05),
+    num("mssgWavePhase", "wave phase", 0, Math.PI * 2, 0.01),
+    num("mssgNoiseAmp", "drift", 0, 0.3, 0.005),
+    num("mssgNoiseScale", "drift scale", 0.2, 4, 0.05),
+    num("mssgFlow", "flow", 0, 3, 0.05),
+    checkbox("mssgShowSkeleton", "show skeleton"),
   ],
   model: [],
 };

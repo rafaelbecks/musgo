@@ -7,6 +7,8 @@ import {
   NOISE_TARGETS,
 } from "./dla/constants.js";
 import { LENIA_PRESET_IDS } from "./lenia/presets.js";
+import { MSSG_PRESETS } from "./mssg/skeletons.js";
+import { MSSG_MODES, MSSG_DOMAINS } from "./mssg/constants.js";
 import { isExperimental } from "../features.js";
 
 /** Blender mesh primitives Three.js can build, plus the existing torus knot. Suzanne is omitted. */
@@ -30,6 +32,7 @@ export const SYSTEM_PRIMITIVES = [
   "lsystem",
   "dla",
   "lenia",
+  "mssg",
   "model",
 ];
 
@@ -57,6 +60,7 @@ export const SHAPE_LABELS = {
   lsystem: "L-system organism",
   dla: "DLA (moss / coral)",
   lenia: "Lenia creature",
+  mssg: "minimal surface (MSSG)",
   model: "model collection",
 };
 
@@ -173,6 +177,28 @@ export const morphParams = {
   leniaRemeshEvery: 2,
   leniaAlive: true,
   leniaStatus: "idle",
+  mssgPreset: "gyroid",
+  mssgCells: 2,
+  mssgResolution: 40,
+  mssgMode: "wall",
+  mssgDomain: "box",
+  mssgIso: 0,
+  mssgWeight: 1,
+  mssgNormalize: false,
+  mssgThickness: 0.08,
+  mssgSigma: 1,
+  mssgSmooth: 1,
+  mssgShift: 0,
+  mssgRotate: 0,
+  mssgTwist: 0,
+  mssgWaveAmp: 0,
+  mssgWaveFreq: 1,
+  mssgWavePhase: 0,
+  mssgNoiseAmp: 0,
+  mssgNoiseScale: 1,
+  mssgFlow: 1,
+  mssgShowSkeleton: true,
+  mssgStatus: "",
   rotationX: 0,
   rotationY: 0,
   rotationZ: 0,
@@ -393,6 +419,25 @@ export function clampMorphParams() {
     1,
     Math.min(8, Math.round(morphParams.leniaRemeshEvery))
   );
+  if (!MSSG_PRESETS.includes(morphParams.mssgPreset)) morphParams.mssgPreset = "gyroid";
+  if (!MSSG_MODES.includes(morphParams.mssgMode)) morphParams.mssgMode = "wall";
+  if (!MSSG_DOMAINS.includes(morphParams.mssgDomain)) morphParams.mssgDomain = "box";
+  morphParams.mssgCells = Math.max(1, Math.min(4, Math.round(morphParams.mssgCells)));
+  morphParams.mssgResolution = Math.max(
+    16,
+    Math.min(96, Math.round(morphParams.mssgResolution))
+  );
+  morphParams.mssgIso = Math.max(-0.6, Math.min(0.6, morphParams.mssgIso));
+  morphParams.mssgWeight = Math.max(0.5, Math.min(2, morphParams.mssgWeight));
+  morphParams.mssgThickness = Math.max(0.01, Math.min(0.4, morphParams.mssgThickness));
+  morphParams.mssgSigma = Math.max(0, Math.min(3, morphParams.mssgSigma));
+  morphParams.mssgSmooth = Math.max(0, Math.min(4, Math.round(morphParams.mssgSmooth)));
+  morphParams.mssgShift = Math.max(-0.5, Math.min(0.5, morphParams.mssgShift));
+  morphParams.mssgWaveAmp = Math.max(0, Math.min(0.25, morphParams.mssgWaveAmp));
+  morphParams.mssgWaveFreq = Math.max(0.25, Math.min(4, morphParams.mssgWaveFreq));
+  morphParams.mssgNoiseAmp = Math.max(0, Math.min(0.3, morphParams.mssgNoiseAmp));
+  morphParams.mssgNoiseScale = Math.max(0.2, Math.min(4, morphParams.mssgNoiseScale));
+  morphParams.mssgFlow = Math.max(0, Math.min(3, morphParams.mssgFlow));
   if (!NOISE_TARGETS.includes(morphParams.noiseTarget)) {
     morphParams.noiseTarget = "whole";
   }

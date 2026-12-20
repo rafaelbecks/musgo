@@ -1,9 +1,12 @@
 import {
   morphParams,
+  DEFAULT_MORPH_PARAMS,
   SHAPE_LABELS,
   SHAPE_CATEGORY,
   shapesInCategory,
 } from "./morphParams.js";
+import { MSSG_PRESET_LABELS } from "./mssg/skeletons.js";
+import { MSSG_MODE_LABELS } from "./mssg/constants.js";
 import { isExperimental } from "../features.js";
 import { sceneState } from "./sceneMode.js";
 import { LSYSTEM_PRESET_LABELS } from "./lsystem/index.js";
@@ -106,6 +109,29 @@ const NOISE_TARGET_OPTIONS = Object.fromEntries(
 const LENIA_PRESET_OPTIONS = Object.fromEntries(
   Object.entries(LENIA_PRESET_LABELS).map(([id, label]) => [label, id])
 );
+
+const MSSG_PRESET_OPTIONS = Object.fromEntries(
+  Object.entries(MSSG_PRESET_LABELS).map(([id, label]) => [label, id])
+);
+
+const MSSG_MODE_OPTIONS = Object.fromEntries(
+  Object.entries(MSSG_MODE_LABELS).map(([id, label]) => [label, id])
+);
+
+const MSSG_DOMAIN_OPTIONS = { box: "box", sphere: "sphere", cylinder: "cylinder" };
+
+const MSSG_CREDIT = { method: "DART Lab · Aghaei Meibodi" };
+
+const MSSG_MOTION_KEYS = [
+  "mssgShift",
+  "mssgRotate",
+  "mssgTwist",
+  "mssgWaveAmp",
+  "mssgWaveFreq",
+  "mssgWavePhase",
+  "mssgNoiseAmp",
+  "mssgNoiseScale",
+];
 
 function bind(folder, obj, key, opts, onChange) {
   const input = folder.addBinding(obj, key, opts);
@@ -231,6 +257,9 @@ export async function setupMorphUI(
       shape !== "lsystem" || morphParams.lsystemPreset !== "shrimp";
     shapeFolders.dla.hidden = shape !== "dla";
     shapeFolders.lenia.hidden = !isExperimental() || shape !== "lenia";
+    shapeFolders.mssg.hidden = shape !== "mssg";
+    shapeFolders.mssgDomain.hidden = morphParams.mssgMode === "wall";
+    shapeFolders.mssgThickness.hidden = morphParams.mssgMode !== "shell";
     const stacked = morphParams.catenoidMode === "stacked";
     shapeFolders.catenoidStackCount.hidden = !stacked;
     shapeFolders.catenoidStackSpacing.hidden = !stacked;
@@ -241,6 +270,7 @@ export async function setupMorphUI(
         shape === "lsystem" ||
         shape === "dla" ||
         shape === "lenia" ||
+        shape === "mssg" ||
         shape === "circle" ||
         shape === "icosphere" ||
         shape === "cylinder" ||
@@ -903,6 +933,63 @@ export async function setupMorphUI(
   shapeFolders.lenia.addButton({ title: "Vary" }).on("click", async () => {
     varyLenia(morphParams);
     syncLeniaRingVisibility();
+    await onChange?.();
+  });
+
+  shapeFolders.mssg = folder.addFolder({
+    title: "Minimal surface (MSSG)",
+    expanded: true,
+  });
+  const mssg = shapeFolders.mssg;
+  bind(mssg, MSSG_CREDIT, "method", { label: "method", readonly: true }, null);
+  bind(mssg, morphParams, "mssgPreset", { label: "skeleton", options: MSSG_PRESET_OPTIONS }, onChange);
+  bind(mssg, morphParams, "mssgCells", { label: "cells / count", min: 1, max: 4, step: 1 }, onChange);
+  bind(
+    mssg,
+    morphParams,
+    "mssgMode",
+    { label: "surface", options: MSSG_MODE_OPTIONS },
+    async () => {
+      syncShapeFolders();
+      await onChange?.();
+    }
+  );
+  shapeFolders.mssgDomain = bind(
+    mssg,
+    morphParams,
+    "mssgDomain",
+    { label: "domain", options: MSSG_DOMAIN_OPTIONS },
+    onChange
+  );
+  bind(mssg, morphParams, "mssgIso", { label: "iso τ", min: -0.6, max: 0.6, step: 0.005 }, onChange);
+  bind(mssg, morphParams, "mssgWeight", { label: "B weight", min: 0.5, max: 2, step: 0.01 }, onChange);
+  bind(mssg, morphParams, "mssgNormalize", { label: "normalized field" }, onChange);
+  shapeFolders.mssgThickness = bind(
+    mssg,
+    morphParams,
+    "mssgThickness",
+    { label: "shell thickness", min: 0.01, max: 0.4, step: 0.005 },
+    onChange
+  );
+  bind(mssg, morphParams, "mssgResolution", { label: "resolution", min: 16, max: 96, step: 4 }, onChange);
+  bind(mssg, morphParams, "mssgSigma", { label: "field smoothing", min: 0, max: 3, step: 0.05 }, onChange);
+  bind(mssg, morphParams, "mssgSmooth", { label: "mesh smoothing", min: 0, max: 4, step: 1 }, onChange);
+  bind(mssg, morphParams, "mssgShowSkeleton", { label: "show skeleton" }, null);
+  bind(mssg, morphParams, "mssgStatus", { label: "status", readonly: true }, null);
+
+  const mssgMotion = mssg.addFolder({ title: "Skeleton motion", expanded: true });
+  bind(mssgMotion, morphParams, "mssgShift", { label: "shift B", min: -0.5, max: 0.5, step: 0.005 }, onChange);
+  bind(mssgMotion, morphParams, "mssgRotate", { label: "rotate B", min: -Math.PI, max: Math.PI, step: 0.01 }, onChange);
+  bind(mssgMotion, morphParams, "mssgTwist", { label: "twist", min: -Math.PI * 2, max: Math.PI * 2, step: 0.01 }, onChange);
+  bind(mssgMotion, morphParams, "mssgWaveAmp", { label: "counter-wave", min: 0, max: 0.25, step: 0.005 }, onChange);
+  bind(mssgMotion, morphParams, "mssgWaveFreq", { label: "wave freq", min: 0.25, max: 4, step: 0.05 }, onChange);
+  bind(mssgMotion, morphParams, "mssgWavePhase", { label: "wave phase", min: 0, max: Math.PI * 2, step: 0.01 }, onChange);
+  bind(mssgMotion, morphParams, "mssgNoiseAmp", { label: "drift", min: 0, max: 0.3, step: 0.005 }, onChange);
+  bind(mssgMotion, morphParams, "mssgNoiseScale", { label: "drift scale", min: 0.2, max: 4, step: 0.05 }, onChange);
+  bind(mssgMotion, morphParams, "mssgFlow", { label: "flow", min: 0, max: 3, step: 0.05 }, null);
+  mssgMotion.addButton({ title: "Still skeleton" }).on("click", async () => {
+    for (const key of MSSG_MOTION_KEYS) morphParams[key] = DEFAULT_MORPH_PARAMS[key];
+    mssgMotion.refresh();
     await onChange?.();
   });
 

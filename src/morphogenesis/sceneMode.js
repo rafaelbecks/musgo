@@ -9,7 +9,7 @@ export const SCENE_LAYOUTS = ["line", "circle", "torus"];
 export const SCENE_COUNT_MAX = 36;
 export const SCENE_PROXIMITY_DEFAULT = 1;
 
-const SNAPSHOT_SKIP = new Set(["leniaStatus"]);
+const SNAPSHOT_SKIP = new Set(["leniaStatus", "mssgStatus"]);
 
 export function createSceneState() {
   return {

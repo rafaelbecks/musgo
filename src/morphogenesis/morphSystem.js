@@ -44,6 +44,7 @@ import {
   resetLeniaSession,
   createLeniaGeometry,
 } from "./lenia/index.js";
+import { tickMssg } from "./mssg/index.js";
 import { modelFileFormat } from "../ui/modelFilePicker.js";
 import { imageFileFormat } from "../ui/imageFilePicker.js";
 
@@ -149,6 +150,25 @@ const EXPORT_PARAM_KEYS = [
   "leniaRing3",
   "leniaThreshold",
   "leniaThickness",
+  "mssgPreset",
+  "mssgCells",
+  "mssgResolution",
+  "mssgMode",
+  "mssgDomain",
+  "mssgIso",
+  "mssgWeight",
+  "mssgNormalize",
+  "mssgThickness",
+  "mssgSigma",
+  "mssgSmooth",
+  "mssgShift",
+  "mssgRotate",
+  "mssgTwist",
+  "mssgWaveAmp",
+  "mssgWaveFreq",
+  "mssgWavePhase",
+  "mssgNoiseAmp",
+  "mssgNoiseScale",
   "modelFile",
   "noiseAmplitude",
   "noiseScale",
@@ -432,6 +452,7 @@ export function createMorphSystem({
   const outputSurface =
     typeof document !== "undefined" && document.body.classList.contains("is-output");
   let builtKey = null;
+  let liveRemeshedThisFrame = false;
   let noiseMix = 0;
   let elapsed = 0;
   let loadId = 0;
@@ -827,9 +848,73 @@ export function createMorphSystem({
 
     captureBaseGeometry(mesh.geometry);
     applyNoiseDeform(mesh.geometry, morphParams, noiseMix, elapsed);
+    syncMssgSkeleton();
     updateTransform();
     // New cage — previous sculpt strokes no longer apply.
     sculptRevision = 0;
+  }
+
+  /** Swap in a freshly solved MSSG mesh, keeping the material and its textures. */
+  function swapLiveGeometry(geometry) {
+    if (!mesh) {
+      assignGeometry(geometry);
+      return;
+    }
+    ensureGeometryUVs(geometry);
+    mesh.geometry.dispose();
+    mesh.geometry = geometry;
+    captureBaseGeometry(geometry);
+    applyNoiseDeform(geometry, morphParams, noiseMix, morphParams.animateNoise ? elapsed : 0);
+    syncMssgSkeleton();
+    updateTransform();
+    sculptRevision = 0;
+  }
+
+  let mssgSkeletonLines = null;
+
+  /** Skeletal graph overlay (set A red, set B cyan); never exported or picked. */
+  function syncMssgSkeleton() {
+    const data = morphParams.shape === "mssg" ? mesh?.geometry?.userData?.mssgSkeleton : null;
+    if (!data) {
+      if (mssgSkeletonLines) {
+        mssgSkeletonLines.removeFromParent();
+        mssgSkeletonLines.geometry.dispose();
+        mssgSkeletonLines.material.dispose();
+        mssgSkeletonLines = null;
+      }
+      return;
+    }
+    if (!mssgSkeletonLines) {
+      mssgSkeletonLines = new THREE.LineSegments(
+        new THREE.BufferGeometry(),
+        new THREE.LineBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.9,
+          depthTest: false,
+          depthWrite: false,
+          toneMapped: false,
+        })
+      );
+      mssgSkeletonLines.name = "mssgSkeleton";
+      mssgSkeletonLines.raycast = () => {};
+      mssgSkeletonLines.renderOrder = 2;
+    }
+    if (mssgSkeletonLines.parent !== mesh) mesh.add(mssgSkeletonLines);
+    const count = data.positions.length / 3;
+    const colors = new Float32Array(data.positions.length);
+    const splitVertex = data.splitA / 3;
+    for (let i = 0; i < count; i++) {
+      const [r, g, b] = i < splitVertex ? [1, 0.25, 0.25] : [0.1, 0.85, 1];
+      colors[i * 3] = r;
+      colors[i * 3 + 1] = g;
+      colors[i * 3 + 2] = b;
+    }
+    const lines = mssgSkeletonLines.geometry;
+    lines.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
+    lines.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    lines.computeBoundingSphere();
+    mssgSkeletonLines.visible = Boolean(morphParams.mssgShowSkeleton);
   }
 
   const objLoader = new OBJLoader();
@@ -2073,7 +2158,12 @@ export function createMorphSystem({
           morphParams.extent,
           morphParams
         );
-        assignGeometry(geometry);
+        if (morphParams.shape === "mssg") {
+          swapLiveGeometry(geometry);
+          liveRemeshedThisFrame = true;
+        } else {
+          assignGeometry(geometry);
+        }
         builtKey = key;
       }
     }
@@ -2108,6 +2198,12 @@ export function createMorphSystem({
       const needsRemesh = tickLenia(morphParams, delta);
       if (needsRemesh) remeshLeniaCreature();
     }
+    if (tickMssg(morphParams, delta) && !liveRemeshedThisFrame && mesh) {
+      swapLiveGeometry(createMorphGeometry("mssg", morphParams.extent, morphParams));
+      builtKey = geometryConfigKey();
+    }
+    liveRemeshedThisFrame = false;
+    if (mssgSkeletonLines) mssgSkeletonLines.visible = Boolean(morphParams.mssgShowSkeleton);
 
     if (!mesh) return;
     elapsed += delta;
@@ -2234,6 +2330,8 @@ export function createMorphSystem({
       morphParams.leniaAlive = false;
       morphParams.leniaStatus = "frozen";
     }
+    // A flowing skeleton would remesh over the sculpt on the next frame.
+    if (morphParams.shape === "mssg") morphParams.mssgFlow = 0;
     const geometry = mesh.geometry;
     if (!geometry.userData.basePosition) captureBaseGeometry(geometry);
     const basePositions = geometry.userData.basePosition;
