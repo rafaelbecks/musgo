@@ -297,7 +297,7 @@ export function getOrganismSession() {
 }
 
 /** Runtime-only morph keys — change as the creature lives without marking dirty. */
-const MORPH_FINGERPRINT_SKIP = new Set(["leniaStatus", "mssgStatus"]);
+const MORPH_FINGERPRINT_SKIP = new Set(["leniaStatus", "mssgStatus", "ribsStatus"]);
 
 function contentFingerprint() {
   clampMorphParams();

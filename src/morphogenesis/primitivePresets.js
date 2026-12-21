@@ -46,6 +46,19 @@ export const PRIMITIVE_PRESETS = {
   lenia: {
     leniaPreset: "catenoctenium",
   },
+  ribs: {
+    ribsHost: "plane",
+    ribsMode: "both",
+    ribsResolution: 52,
+    ribsIsoSpacing: 0.1,
+    ribsAgents: 20,
+    ribsWidth: 0.016,
+    ribsShowHost: true,
+    ribsShowNetwork: true,
+    ribsPlaceNodes: false,
+    ribsColor: "#7dbeff",
+    ribsNodes: [],
+  },
 };
 
 export function applyPrimitivePreset(params, shape) {

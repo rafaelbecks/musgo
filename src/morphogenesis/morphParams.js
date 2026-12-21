@@ -9,6 +9,7 @@ import {
 import { LENIA_PRESET_IDS } from "./lenia/presets.js";
 import { MSSG_PRESETS } from "./mssg/skeletons.js";
 import { MSSG_MODES, MSSG_DOMAINS } from "./mssg/constants.js";
+import { RIBS_HOSTS, RIBS_MODES } from "./ribs/constants.js";
 import { isExperimental } from "../features.js";
 
 /** Blender mesh primitives Three.js can build, plus the existing torus knot. Suzanne is omitted. */
@@ -31,6 +32,7 @@ export const SYSTEM_PRIMITIVES = [
   "dla",
   "lenia",
   "mssg",
+  "ribs",
   "model",
 ];
 
@@ -57,13 +59,14 @@ export const SHAPE_LABELS = {
   dla: "DLA (moss / coral)",
   lenia: "Lenia creature",
   mssg: "minimal surface (MSSG)",
+  ribs: "rib layout",
   model: "model collection",
 };
 
 export function shapesInCategory(category, { experimental = isExperimental() } = {}) {
   const list = category === "systems" ? SYSTEM_PRIMITIVES : SHAPE_PRIMITIVES;
   if (experimental) return list.slice();
-  return list.filter((id) => id !== "lenia");
+  return list.filter((id) => id !== "lenia" && id !== "ribs");
 }
 
 export const morphParams = {
@@ -193,6 +196,22 @@ export const morphParams = {
   mssgStill: false,
   mssgShowSkeleton: true,
   mssgStatus: "",
+  ribsHost: "plane",
+  ribsMode: "both",
+  ribsResolution: 48,
+  ribsIsoSpacing: 0.12,
+  ribsAgents: 18,
+  ribsWidth: 0.018,
+  ribsShowIso: true,
+  ribsShowAgents: true,
+  ribsShowSeams: true,
+  ribsShowHost: true,
+  ribsShowNetwork: true,
+  ribsPlaceNodes: false,
+  ribsColor: "#7dbeff",
+  ribsUseInstances: false,
+  ribsNodes: [],
+  ribsStatus: "",
   rotationX: 0,
   rotationY: 0,
   rotationZ: 0,
@@ -247,7 +266,7 @@ export function clampMorphParams() {
   }
   if (morphParams.shape === "grid") morphParams.shape = "plane";
   if (morphParams.shape === "icosphere") morphParams.shape = "uvSphere";
-  if (!isExperimental() && morphParams.shape === "lenia") {
+  if (!isExperimental() && (morphParams.shape === "lenia" || morphParams.shape === "ribs")) {
     morphParams.shape = "torus";
   }
   if (!MORPH_SHAPES.includes(morphParams.shape)) {
@@ -431,6 +450,13 @@ export function clampMorphParams() {
   morphParams.mssgNoiseAmp = Math.max(0, Math.min(0.3, morphParams.mssgNoiseAmp));
   morphParams.mssgNoiseScale = Math.max(0.2, Math.min(4, morphParams.mssgNoiseScale));
   morphParams.mssgFlow = Math.max(0, Math.min(3, morphParams.mssgFlow));
+  if (!RIBS_HOSTS.includes(morphParams.ribsHost)) morphParams.ribsHost = "plane";
+  if (!RIBS_MODES.includes(morphParams.ribsMode)) morphParams.ribsMode = "both";
+  morphParams.ribsResolution = Math.max(16, Math.min(96, Math.round(morphParams.ribsResolution)));
+  morphParams.ribsIsoSpacing = Math.max(0.04, Math.min(0.4, morphParams.ribsIsoSpacing));
+  morphParams.ribsAgents = Math.max(4, Math.min(48, Math.round(morphParams.ribsAgents)));
+  morphParams.ribsWidth = Math.max(0.004, Math.min(0.08, morphParams.ribsWidth));
+  if (!Array.isArray(morphParams.ribsNodes)) morphParams.ribsNodes = [];
   if (!NOISE_TARGETS.includes(morphParams.noiseTarget)) {
     morphParams.noiseTarget = "whole";
   }

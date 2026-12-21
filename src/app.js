@@ -48,7 +48,7 @@ export async function bootApp({
   pendingImportPrompt = false,
 } = {}) {
   await loadFeatures();
-  if (!isExperimental() && morphParams.shape === "lenia") {
+  if (!isExperimental() && (morphParams.shape === "lenia" || morphParams.shape === "ribs")) {
     morphParams.shape = "torus";
   }
 
@@ -267,7 +267,9 @@ export async function bootApp({
   });
 
   subscribeFeatures(() => {
-    if (!isExperimental() && morphParams.shape === "lenia") morphParams.shape = "torus";
+    if (!isExperimental() && (morphParams.shape === "lenia" || morphParams.shape === "ribs")) {
+      morphParams.shape = "torus";
+    }
     toolsPanel.applyFeatureFlag?.();
     appMenu.refresh();
     void morphSystem.sync();

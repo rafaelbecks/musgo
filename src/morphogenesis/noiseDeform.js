@@ -145,10 +145,14 @@ function applyWholeNoise(geometry, params, mix, timeSeconds) {
 
     const n = sampleFbm3(noise3d, _point.x * freq, _point.y * freq, _point.z * freq, octaves);
     const offset = n * displacementScale * mix;
+    const struct = geometry.attributes.hostNormal?.array;
+    const nx = struct ? struct[i3] : baseNorm[i3];
+    const ny = struct ? struct[i3 + 1] : baseNorm[i3 + 1];
+    const nz = struct ? struct[i3 + 2] : baseNorm[i3 + 2];
 
-    position.array[i3] = basePos[i3] + baseNorm[i3] * offset;
-    position.array[i3 + 1] = basePos[i3 + 1] + baseNorm[i3 + 1] * offset;
-    position.array[i3 + 2] = basePos[i3 + 2] + baseNorm[i3 + 2] * offset;
+    position.array[i3] = basePos[i3] + nx * offset;
+    position.array[i3 + 1] = basePos[i3 + 1] + ny * offset;
+    position.array[i3 + 2] = basePos[i3 + 2] + nz * offset;
   }
 
   position.needsUpdate = true;

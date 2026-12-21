@@ -5,6 +5,8 @@ import {
 import { applyPrimitivePreset } from "./primitivePresets.js";
 import { MSSG_PRESET_LABELS } from "./mssg/skeletons.js";
 import { MSSG_MODE_LABELS } from "./mssg/constants.js";
+import { RIBS_HOST_LABELS, RIBS_MODE_LABELS, RIBS_CREDIT } from "./ribs/constants.js";
+import { resetRibNodes } from "./ribs/index.js";
 import { isExperimental } from "../features.js";
 import { sceneState } from "./sceneMode.js";
 import { LSYSTEM_PRESET_LABELS } from "./lsystem/index.js";
@@ -119,6 +121,16 @@ const MSSG_MODE_OPTIONS = Object.fromEntries(
 const MSSG_DOMAIN_OPTIONS = { box: "box", sphere: "sphere", cylinder: "cylinder" };
 
 const MSSG_CREDIT = { method: "DART Lab · skeletal graphs" };
+
+const RIBS_HOST_OPTIONS = Object.fromEntries(
+  Object.entries(RIBS_HOST_LABELS).map(([id, label]) => [label, id])
+);
+
+const RIBS_MODE_OPTIONS = Object.fromEntries(
+  Object.entries(RIBS_MODE_LABELS).map(([id, label]) => [label, id])
+);
+
+const RIBS_CREDIT_FIELD = { method: RIBS_CREDIT };
 
 function bind(folder, obj, key, opts, onChange) {
   const input = folder.addBinding(obj, key, opts);
@@ -245,6 +257,7 @@ export async function setupMorphUI(
     shapeFolders.mssg.hidden = shape !== "mssg";
     shapeFolders.mssgDomain.hidden = morphParams.mssgMode === "wall";
     shapeFolders.mssgThickness.hidden = morphParams.mssgMode !== "shell";
+    shapeFolders.ribs.hidden = shape !== "ribs";
     const stacked = morphParams.catenoidMode === "stacked";
     shapeFolders.catenoidStackCount.hidden = !stacked;
     shapeFolders.catenoidStackSpacing.hidden = !stacked;
@@ -256,6 +269,7 @@ export async function setupMorphUI(
         shape === "dla" ||
         shape === "lenia" ||
         shape === "mssg" ||
+        shape === "ribs" ||
         shape === "circle" ||
         shape === "cylinder" ||
         shape === "cone";
@@ -900,6 +914,32 @@ export async function setupMorphUI(
   bind(mssgMotion, morphParams, "mssgFlow", { label: "flow", min: 0, max: 3, step: 0.05 }, null);
   bind(mssgMotion, morphParams, "mssgStill", { label: "still skeleton" }, onChange);
 
+  shapeFolders.ribs = folder.addFolder({
+    title: "Rib layout",
+    expanded: true,
+  });
+  const ribs = shapeFolders.ribs;
+  bind(ribs, RIBS_CREDIT_FIELD, "method", { label: "method", readonly: true }, null);
+  bind(ribs, morphParams, "ribsHost", { label: "host", options: RIBS_HOST_OPTIONS }, onChange);
+  bind(ribs, morphParams, "ribsMode", { label: "display", options: RIBS_MODE_OPTIONS }, onChange);
+  bind(ribs, morphParams, "ribsResolution", { label: "resolution", min: 16, max: 96, step: 4 }, onChange);
+  bind(ribs, morphParams, "ribsIsoSpacing", { label: "iso spacing", min: 0.04, max: 0.4, step: 0.005 }, onChange);
+  bind(ribs, morphParams, "ribsAgents", { label: "agents / support", min: 4, max: 48, step: 1 }, onChange);
+  bind(ribs, morphParams, "ribsWidth", { label: "rib width", min: 0.004, max: 0.08, step: 0.001 }, onChange);
+  bind(ribs, morphParams, "ribsShowIso", { label: "isocurves" }, onChange);
+  bind(ribs, morphParams, "ribsShowAgents", { label: "agent curves" }, onChange);
+  bind(ribs, morphParams, "ribsShowSeams", { label: "seams" }, onChange);
+  bind(ribs, morphParams, "ribsShowHost", { label: "show host" }, onChange);
+  bind(ribs, morphParams, "ribsShowNetwork", { label: "show network" }, null);
+  bind(ribs, morphParams, "ribsPlaceNodes", { label: "click to place nodes" }, null);
+  bind(ribs, morphParams, "ribsColor", { label: "tube color" }, onChange);
+  bind(ribs, morphParams, "ribsUseInstances", { label: "use scene instances" }, onChange);
+  bind(ribs, morphParams, "ribsStatus", { label: "status", readonly: true }, null);
+  ribs.addButton({ title: "Reset nodes" }).on("click", async () => {
+    resetRibNodes(morphParams);
+    await onChange?.();
+  });
+
   const rotFolder = folder.addFolder({ title: "Rotation", expanded: true });
 
   const modelRotation = {
@@ -1062,7 +1102,9 @@ export async function setupMorphUI(
   syncSceneControls();
 
   function applyFeatureFlag() {
-    if (!isExperimental() && morphParams.shape === "lenia") morphParams.shape = "torus";
+    if (!isExperimental() && (morphParams.shape === "lenia" || morphParams.shape === "ribs")) {
+      morphParams.shape = "torus";
+    }
     syncPrimitivePick();
     syncShapeFolders();
     syncSceneControls();

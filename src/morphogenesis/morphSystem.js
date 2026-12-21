@@ -45,6 +45,8 @@ import {
   createLeniaGeometry,
 } from "./lenia/index.js";
 import { tickMssg } from "./mssg/index.js";
+import { addRibNode, removeNearestRibNode, setRibsBuildContext } from "./ribs/index.js";
+import { projectPointToHost } from "./ribs/hosts.js";
 import { modelFileFormat } from "../ui/modelFilePicker.js";
 import { imageFileFormat } from "../ui/imageFilePicker.js";
 
@@ -167,6 +169,18 @@ const EXPORT_PARAM_KEYS = [
   "mssgNoiseAmp",
   "mssgNoiseScale",
   "mssgStill",
+  "ribsHost",
+  "ribsMode",
+  "ribsResolution",
+  "ribsIsoSpacing",
+  "ribsAgents",
+  "ribsWidth",
+  "ribsShowIso",
+  "ribsShowAgents",
+  "ribsShowSeams",
+  "ribsShowHost",
+  "ribsUseInstances",
+  "ribsNodes",
   "modelFile",
   "noiseAmplitude",
   "noiseScale",
@@ -188,8 +202,18 @@ const GEOMETRY_PARAM_KEYS = EXPORT_PARAM_KEYS.filter(
     k !== "side"
 );
 
+function serializeGeometryParam(value) {
+  return Array.isArray(value) ? JSON.stringify(value) : value;
+}
+
 function geometryConfigKey() {
-  return GEOMETRY_PARAM_KEYS.map((k) => morphParams[k]).join("|");
+  let key = GEOMETRY_PARAM_KEYS.map((k) => serializeGeometryParam(morphParams[k])).join("|");
+  if (morphParams.shape === "ribs" && morphParams.ribsUseInstances) {
+    key +=
+      "|" +
+      sceneState.instances.map((inst) => `${inst.id}:${inst.position.join(",")}`).join(";");
+  }
+  return key;
 }
 
 function downloadBlob(blob, filename) {
@@ -721,9 +745,9 @@ export function createMorphSystem({
     const hasSurfaceMap = useCustomColor || useModelColor;
 
     material.side = getMorphSide(params.side);
-    material.wireframe = viewerParams.wireframe;
+    material.wireframe = viewerParams.wireframe && params.shape !== "ribs";
 
-    _surfaceTint.set(params.color);
+    _surfaceTint.set(params.shape === "ribs" ? params.ribsColor || params.color : params.color);
     _surfaceTint.lerp(new THREE.Color(0xffffff), surfaceMix);
     material.color.copy(_surfaceTint);
 
@@ -805,7 +829,7 @@ export function createMorphSystem({
       roughness: viewerParams.roughness,
       metalness: viewerParams.metalness,
       side: getMorphSide(morphParams.side),
-      wireframe: viewerParams.wireframe,
+      wireframe: viewerParams.wireframe && morphParams.shape !== "ribs",
     });
   }
 
@@ -820,6 +844,7 @@ export function createMorphSystem({
 
     if (mesh) {
       disposeMeshMaterials(mesh);
+      mesh.geometry.userData.ribsHost?.dispose?.();
       mesh.geometry.dispose();
       mesh.geometry = geometry;
       if (useModelMaterials) {
@@ -847,6 +872,7 @@ export function createMorphSystem({
     captureBaseGeometry(mesh.geometry);
     applyNoiseDeform(mesh.geometry, morphParams, noiseMix, elapsed);
     syncMssgSkeleton();
+    syncRibsHelpers();
     updateTransform();
     // New cage — previous sculpt strokes no longer apply.
     sculptRevision = 0;
@@ -859,11 +885,13 @@ export function createMorphSystem({
       return;
     }
     ensureGeometryUVs(geometry);
+    mesh.geometry.userData.ribsHost?.dispose?.();
     mesh.geometry.dispose();
     mesh.geometry = geometry;
     captureBaseGeometry(geometry);
     applyNoiseDeform(geometry, morphParams, noiseMix, morphParams.animateNoise ? elapsed : 0);
     syncMssgSkeleton();
+    syncRibsHelpers();
     updateTransform();
     sculptRevision = 0;
   }
@@ -913,6 +941,104 @@ export function createMorphSystem({
     lines.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     lines.computeBoundingSphere();
     mssgSkeletonLines.visible = Boolean(morphParams.mssgShowSkeleton);
+  }
+
+  let ribsHostMesh = null;
+  let ribsOverlay = null;
+
+  function disposeRibsHelpers() {
+    if (ribsHostMesh) {
+      ribsHostMesh.removeFromParent();
+      ribsHostMesh.material?.dispose?.();
+      ribsHostMesh = null;
+    }
+    if (ribsOverlay) {
+      ribsOverlay.removeFromParent();
+      ribsOverlay.traverse((obj) => {
+        obj.geometry?.dispose?.();
+        obj.material?.dispose?.();
+      });
+      ribsOverlay = null;
+    }
+  }
+
+  function makeOverlayLines(positions, color, hostNormals) {
+    const geo = new THREE.BufferGeometry();
+    const pairs = [];
+    for (let i = 0; i < positions.length; i += 3) pairs.push(positions[i], positions[i + 1], positions[i + 2]);
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pairs, 3));
+    if (hostNormals?.length === positions.length) {
+      geo.setAttribute("hostNormal", new THREE.BufferAttribute(hostNormals, 3));
+      geo.setAttribute("normal", new THREE.BufferAttribute(hostNormals.slice(), 3));
+    }
+    const lines = new THREE.LineSegments(
+      geo,
+      new THREE.LineBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.95,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      })
+    );
+    geo.computeBoundingSphere();
+    lines.name = "ribsOverlayLine";
+    lines.raycast = () => {};
+    lines.renderOrder = 3;
+    lines.frustumCulled = false;
+    captureBaseGeometry(geo);
+    return lines;
+  }
+
+  /** Host pick surface and curve-network overlay; never exported. */
+  function syncRibsHelpers() {
+    const hostGeo = morphParams.shape === "ribs" ? mesh?.geometry?.userData?.ribsHost : null;
+    const overlay = morphParams.shape === "ribs" ? mesh?.geometry?.userData?.ribsOverlay : null;
+    if (!hostGeo) {
+      disposeRibsHelpers();
+      return;
+    }
+    if (!ribsHostMesh) {
+      ribsHostMesh = new THREE.Mesh(
+        hostGeo,
+        new THREE.MeshBasicMaterial({
+          color: 0x8d96a0,
+          transparent: true,
+          opacity: 0.28,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      ribsHostMesh.name = "ribsHost";
+      ribsHostMesh.renderOrder = 1;
+      ribsHostMesh.frustumCulled = false;
+    } else {
+      ribsHostMesh.geometry = hostGeo;
+    }
+    if (ribsHostMesh.parent !== mesh) mesh.add(ribsHostMesh);
+    if (!ribsHostMesh.geometry.userData.basePosition) captureBaseGeometry(ribsHostMesh.geometry);
+    ribsHostMesh.visible = Boolean(morphParams.ribsShowHost) || Boolean(morphParams.ribsPlaceNodes);
+
+    if (ribsOverlay) {
+      ribsOverlay.removeFromParent();
+      ribsOverlay.traverse((obj) => {
+        obj.geometry?.dispose?.();
+        obj.material?.dispose?.();
+      });
+      ribsOverlay = null;
+    }
+    if (overlay) {
+      ribsOverlay = new THREE.Group();
+      ribsOverlay.name = "ribsOverlay";
+      ribsOverlay.raycast = () => {};
+      ribsOverlay.frustumCulled = false;
+      if (overlay.iso?.length) ribsOverlay.add(makeOverlayLines(overlay.iso, 0xd8dde6, overlay.isoNormal));
+      if (overlay.agents?.length) ribsOverlay.add(makeOverlayLines(overlay.agents, 0x3ee0ff, overlay.agentsNormal));
+      if (overlay.seams?.length) ribsOverlay.add(makeOverlayLines(overlay.seams, 0xffffff, overlay.seamsNormal));
+      mesh.add(ribsOverlay);
+      ribsOverlay.visible = Boolean(morphParams.ribsShowNetwork);
+    }
   }
 
   const objLoader = new OBJLoader();
@@ -1183,6 +1309,13 @@ export function createMorphSystem({
     activeModelTextureSlots = null;
     activeModelUsesMultiMaterial = false;
 
+    if (morphParams.shape === "ribs") {
+      const active = instanceById(loadedInstanceId);
+      setRibsBuildContext({
+        instanceId: loadedInstanceId,
+        origin: active?.position ?? (mesh ? [mesh.position.x, mesh.position.y, mesh.position.z] : [0, 0, 0]),
+      });
+    }
     const geometry = createMorphGeometry(morphParams.shape, morphParams.extent, morphParams);
     assignGeometry(geometry);
     builtKey = key;
@@ -1432,7 +1565,7 @@ export function createMorphSystem({
     const key = instanceGeometryKey(params);
     if (obj.userData.key !== key || !obj.geometry) {
       const previous = obj.geometry;
-      const geometry = geometryForParams(params);
+      const geometry = geometryForParams(params, inst);
       ensureGeometryUVs(geometry);
       captureBaseGeometry(geometry);
       obj.geometry = geometry;
@@ -1456,6 +1589,7 @@ export function createMorphSystem({
     if (!obj.geometry.userData.basePosition) captureBaseGeometry(obj.geometry);
     const time = params.animateNoise ? elapsed : 0;
     applyNoiseDeform(obj.geometry, params, obj.userData.noiseMix, time);
+    // deformRibCompanions(obj, params, obj.userData.noiseMix, time);
     const entry = textureEntryFor(inst);
     const modelSlots =
       params.shape === "model" ? modelAssetCache.get(params.modelFile || "")?.textureSlots : null;
@@ -1465,10 +1599,16 @@ export function createMorphSystem({
 
   function instanceGeometryKey(params) {
     const merged = mergedParams(params);
-    return GEOMETRY_PARAM_KEYS.map((key) => merged[key]).join("|");
+    let key = GEOMETRY_PARAM_KEYS.map((k) => serializeGeometryParam(merged[k])).join("|");
+    if (merged.shape === "ribs" && merged.ribsUseInstances) {
+      key +=
+        "|" +
+        sceneState.instances.map((inst) => `${inst.id}:${inst.position.join(",")}`).join(";");
+    }
+    return key;
   }
 
-  function geometryForParams(params) {
+  function geometryForParams(params, inst = null) {
     const merged = mergedParams(params);
     if (merged.shape === "model") {
       const cached = modelAssetCache.get(merged.modelFile || morphParams.modelFile);
@@ -1482,6 +1622,12 @@ export function createMorphSystem({
     }
     if (merged.shape === "lenia") {
       return createLeniaGeometry(merged.extent, merged);
+    }
+    if (merged.shape === "ribs") {
+      setRibsBuildContext({
+        instanceId: inst?.id ?? sceneState.activeId,
+        origin: inst?.position ?? [0, 0, 0],
+      });
     }
     return createMorphGeometry(merged.shape, merged.extent, merged);
   }
@@ -1499,9 +1645,51 @@ export function createMorphSystem({
     }
   }
 
+  function disposeRibsHostOn(obj) {
+    const host = obj?.getObjectByName?.("ribsHost");
+    if (host) {
+      host.removeFromParent();
+      host.material?.dispose?.();
+    }
+    obj?.geometry?.userData?.ribsHost?.dispose?.();
+  }
+
+  function attachRibsHost(obj, params) {
+    const hostGeo = params?.shape === "ribs" ? obj?.geometry?.userData?.ribsHost : null;
+    let host = obj?.getObjectByName?.("ribsHost");
+    if (!hostGeo) {
+      if (host) {
+        host.removeFromParent();
+        host.material?.dispose?.();
+      }
+      return;
+    }
+    if (!host) {
+      host = new THREE.Mesh(
+        hostGeo,
+        new THREE.MeshBasicMaterial({
+          color: 0x8d96a0,
+          transparent: true,
+          opacity: 0.28,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      host.name = "ribsHost";
+      host.renderOrder = 1;
+      host.frustumCulled = false;
+      host.raycast = () => {};
+      obj.add(host);
+    } else {
+      host.geometry = hostGeo;
+    }
+    host.visible = Boolean(params.ribsShowHost) || Boolean(params.ribsPlaceNodes);
+  }
+
   function clearSideMeshes() {
     for (const obj of sideMeshes.values()) {
       scene.remove(obj);
+      disposeRibsHostOn(obj);
       obj.geometry?.dispose();
       disposeMaterialTree(obj.material);
     }
@@ -1532,10 +1720,11 @@ export function createMorphSystem({
       if (!obj || obj.userData.key !== key) {
         if (obj) {
           scene.remove(obj);
+          disposeRibsHostOn(obj);
           obj.geometry?.dispose();
           disposeMaterialTree(obj.material);
         }
-        const geometry = geometryForParams(merged);
+        const geometry = geometryForParams(merged, inst);
         ensureGeometryUVs(geometry);
         captureBaseGeometry(geometry);
         applyNoiseDeform(geometry, merged, merged.noiseEnabled ? 1 : 0, 0);
@@ -1554,6 +1743,7 @@ export function createMorphSystem({
       const modelSlots =
         merged.shape === "model" ? modelAssetCache.get(merged.modelFile || "")?.textureSlots : null;
       applyMaterialState(obj.material, merged, entry?.texture || null, modelSlots || null);
+      attachRibsHost(obj, merged);
       obj.position.set(inst.position[0], inst.position[1], inst.position[2]);
       obj.rotation.set(merged.rotationX || 0, merged.rotationY || 0, merged.rotationZ || 0);
       obj.scale.set(1, 1, 1);
@@ -1562,6 +1752,7 @@ export function createMorphSystem({
     for (const [id, obj] of sideMeshes) {
       if (keep.has(id)) continue;
       scene.remove(obj);
+      disposeRibsHostOn(obj);
       obj.geometry?.dispose();
       disposeMaterialTree(obj.material);
       sideMeshes.delete(id);
@@ -1610,7 +1801,10 @@ export function createMorphSystem({
       obj.userData.copyIndex = index;
     };
     place(mesh, positions[0] || [0, 0, 0], 0);
-    arrayCopies.forEach((copy, index) => place(copy, positions[index + 1], index + 1));
+    arrayCopies.forEach((copy, index) => {
+      place(copy, positions[index + 1], index + 1);
+      attachRibsHost(copy, morphParams);
+    });
   }
 
   function moveTarget() {
@@ -2013,10 +2207,57 @@ export function createMorphSystem({
 
   function onScenePointerDown(event) {
     pickPointer = null;
-    if (!sceneLive() || !camera || !domElement || !mesh) return;
+    if (!camera || !domElement || !mesh) return;
     if (event.button !== 0 || event.target !== domElement) return;
     if (sculptGate?.isVisible?.() && sculptGate?.isSculpting?.()) return;
-    pickPointer = { x: event.clientX, y: event.clientY, pick: pickAt(event) };
+    const placingRibs = morphParams.shape === "ribs" && morphParams.ribsPlaceNodes;
+    if (!sceneLive() && !placingRibs) return;
+    pickPointer = {
+      x: event.clientX,
+      y: event.clientY,
+      pick: sceneLive() ? pickAt(event) : null,
+    };
+  }
+
+  function hitBelongsToActiveMesh(object) {
+    let obj = object;
+    while (obj) {
+      if (obj === mesh) return true;
+      obj = obj.parent;
+    }
+    return false;
+  }
+
+  function tryPlaceRibsNode(event) {
+    if (morphParams.shape !== "ribs" || !morphParams.ribsPlaceNodes) return false;
+    if (!mesh || !camera || !domElement) return false;
+    const rect = domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const targets = [];
+    if (ribsHostMesh) targets.push(ribsHostMesh);
+    targets.push(mesh);
+    const hit = raycaster.intersectObjects(targets, true).find((item) => hitBelongsToActiveMesh(item.object));
+    if (!hit) return false;
+    const local = mesh.worldToLocal(hit.point.clone());
+    const host = mesh.geometry?.userData?.ribsHost;
+    const point = host
+      ? projectPointToHost(host, [local.x, local.y, local.z])
+      : [local.x, local.y, local.z];
+    if (event.shiftKey) {
+      removeNearestRibNode(morphParams, point, Math.max(0.2, morphParams.extent * 0.12));
+    } else {
+      addRibNode(
+        morphParams,
+        point,
+        mesh.geometry?.userData?.ribsSupports ?? []
+      );
+    }
+    void rebuildGeometry(true);
+    syncOrganismDirty();
+    return true;
   }
 
   function onScenePointerUp(event) {
@@ -2026,6 +2267,7 @@ export function createMorphSystem({
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     if (dx * dx + dy * dy > 36) return;
+    if (tryPlaceRibsNode(event)) return;
     const pick = start.pick;
     if (!pick) {
       deselectScene();
@@ -2098,7 +2340,9 @@ export function createMorphSystem({
     clearArrayCopies();
     clearSideMeshes();
     if (!mesh) return;
+    disposeRibsHelpers();
     scene.remove(mesh);
+    mesh.geometry.userData.ribsHost?.dispose?.();
     mesh.geometry.dispose();
     disposeMeshMaterials(mesh);
     mesh = null;
@@ -2151,12 +2395,19 @@ export function createMorphSystem({
     } else {
       const key = geometryConfigKey();
       if (!mesh || builtKey !== key) {
+        if (morphParams.shape === "ribs") {
+          const active = instanceById(loadedInstanceId);
+          setRibsBuildContext({
+            instanceId: loadedInstanceId,
+            origin: active?.position ?? (mesh ? [mesh.position.x, mesh.position.y, mesh.position.z] : [0, 0, 0]),
+          });
+        }
         const geometry = createMorphGeometry(
           morphParams.shape,
           morphParams.extent,
           morphParams
         );
-        if (morphParams.shape === "mssg") {
+        if (morphParams.shape === "mssg" || morphParams.shape === "ribs") {
           swapLiveGeometry(geometry);
           liveRemeshedThisFrame = true;
         } else {
@@ -2202,6 +2453,10 @@ export function createMorphSystem({
     }
     liveRemeshedThisFrame = false;
     if (mssgSkeletonLines) mssgSkeletonLines.visible = Boolean(morphParams.mssgShowSkeleton);
+    if (ribsHostMesh) {
+      ribsHostMesh.visible = Boolean(morphParams.ribsShowHost) || Boolean(morphParams.ribsPlaceNodes);
+    }
+    if (ribsOverlay) ribsOverlay.visible = Boolean(morphParams.ribsShowNetwork);
 
     if (!mesh) return;
     elapsed += delta;
@@ -2220,6 +2475,7 @@ export function createMorphSystem({
 
     const time = morphParams.animateNoise ? elapsed : 0;
     applyNoiseDeform(mesh.geometry, morphParams, noiseMix, time);
+    // deformRibCompanions(mesh, morphParams, noiseMix, time);
     if (usingCompose()) {
       for (const [id, obj] of sideMeshes) {
         const inst = instanceById(id);

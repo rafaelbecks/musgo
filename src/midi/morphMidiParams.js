@@ -16,6 +16,7 @@ import {
 import { LENIA_PRESET_IDS } from "../morphogenesis/lenia/presets.js";
 import { MSSG_PRESETS } from "../morphogenesis/mssg/skeletons.js";
 import { MSSG_MODES, MSSG_DOMAINS } from "../morphogenesis/mssg/constants.js";
+import { RIBS_HOSTS, RIBS_MODES } from "../morphogenesis/ribs/constants.js";
 
 const GIELIS_FAMILY_OPTIONS = ["superellipse", "superrose", "superspiral"];
 const GIELIS_PHI_MODE_OPTIONS = ["latitude", "full"];
@@ -180,6 +181,21 @@ const SHAPE_SPECIFIC = {
     checkbox("mssgStill", "still skeleton"),
     checkbox("mssgShowSkeleton", "show skeleton"),
   ],
+  ribs: [
+    select("ribsHost", "host", RIBS_HOSTS),
+    select("ribsMode", "display", RIBS_MODES),
+    num("ribsResolution", "resolution", 16, 96, 4),
+    num("ribsIsoSpacing", "iso spacing", 0.04, 0.4, 0.005),
+    num("ribsAgents", "agents / support", 4, 48, 1),
+    num("ribsWidth", "rib width", 0.004, 0.08, 0.001),
+    checkbox("ribsShowIso", "isocurves"),
+    checkbox("ribsShowAgents", "agent curves"),
+    checkbox("ribsShowSeams", "seams"),
+    checkbox("ribsShowHost", "show host"),
+    checkbox("ribsShowNetwork", "show network"),
+    checkbox("ribsPlaceNodes", "click to place nodes"),
+    checkbox("ribsUseInstances", "use scene instances"),
+  ],
   model: [],
 };
 
@@ -221,7 +237,7 @@ export const MIDI_SECTION_LABELS = {
 export function getSelectableShapes() {
   return MORPH_SHAPES.filter((id) => {
     if (id === "model") return false;
-    if (id === "lenia" && !isExperimental()) return false;
+    if ((id === "lenia" || id === "ribs") && !isExperimental()) return false;
     return true;
   });
 }
