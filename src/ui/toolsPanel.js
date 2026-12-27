@@ -306,6 +306,7 @@ export function createToolsPanel({
   let envBinding = null;
   let customEnvFile = null;
   let customEnvFileBinding = null;
+  let syncUwShapeUi = () => {};
   const morphUiReady = setupMorphUI(morphTab, morphSystem, async () => {
     await onRefresh?.();
     morphUi?.refreshModelTexture?.();
@@ -332,6 +333,7 @@ export function createToolsPanel({
       // Final pass once morph geometry (+ sculpt) is ready.
       if (afterMorph) {
         underwaterSystem?.applyParams();
+        syncUwShapeUi();
         return;
       }
 
@@ -377,6 +379,7 @@ export function createToolsPanel({
       }
       modulationUi.refresh();
       pane.refresh();
+      syncUwShapeUi();
     },
   }).then((api) => {
     morphUi = api;
@@ -511,8 +514,20 @@ export function createToolsPanel({
   syncCustomEnvFolder();
 
   const uwFolder = viewTab.addFolder({ title: "Underwater", expanded: false });
+  const uwFlatBindings = [];
+  const uwVolumeBindings = [];
+  const uwOvalBindings = [];
+  syncUwShapeUi = () => {
+    const flat = underwaterSystem?.isFlatShape?.(params.uwShape) ?? false;
+    for (const binding of uwFlatBindings) binding.hidden = !flat;
+    for (const binding of uwVolumeBindings) binding.hidden = flat;
+    for (const binding of uwOvalBindings) {
+      binding.hidden = params.uwShape !== "oval";
+    }
+  };
   const onUwChange = () => {
     underwaterSystem?.applyParams();
+    syncUwShapeUi();
     syncOrganismDirty();
   };
   uwFolder
@@ -523,29 +538,85 @@ export function createToolsPanel({
     });
   uwFolder
     .addBinding(params, "uwShape", {
-      label: "volume",
-      options: underwaterSystem?.SHAPE_OPTIONS ?? { Sphere: "sphere", Cube: "box" },
+      label: "shape",
+      options: underwaterSystem?.SHAPE_OPTIONS ?? {
+        Sphere: "sphere",
+        Cube: "box",
+        Plane: "plane",
+        Circle: "circle",
+        Oval: "oval",
+      },
     })
     .on("change", onUwChange);
-  uwFolder
-    .addBinding(params, "uwPadding", {
-      label: "padding",
-      min: 1.05,
-      max: 10,
-      step: 0.05,
-    })
-    .on("change", onUwChange);
-  uwFolder
-    .addBinding(params, "uwSide", {
-      label: "faces",
-      options: { Outside: "outside", Inside: "inside", Double: "double" },
-    })
-    .on("change", onUwChange);
+  uwVolumeBindings.push(
+    uwFolder
+      .addBinding(params, "uwPadding", {
+        label: "padding",
+        min: 1.05,
+        max: 10,
+        step: 0.05,
+      })
+      .on("change", onUwChange)
+  );
+  uwFlatBindings.push(
+    uwFolder
+      .addBinding(params, "uwPlaneSize", {
+        label: "plane size",
+        min: 0.5,
+        max: 12,
+        step: 0.05,
+      })
+      .on("change", onUwChange)
+  );
+  uwFlatBindings.push(
+    uwFolder
+      .addBinding(params, "uwHeight", {
+        label: "height",
+        min: -8,
+        max: 8,
+        step: 0.05,
+      })
+      .on("change", onUwChange)
+  );
+  uwOvalBindings.push(
+    uwFolder
+      .addBinding(params, "uwOvalRatio", {
+        label: "oval ratio",
+        min: 0.25,
+        max: 4,
+        step: 0.05,
+      })
+      .on("change", onUwChange)
+  );
+  uwVolumeBindings.push(
+    uwFolder
+      .addBinding(params, "uwSide", {
+        label: "faces",
+        options: { Outside: "outside", Inside: "inside", Double: "double" },
+      })
+      .on("change", onUwChange)
+  );
   uwFolder
     .addBinding(params, "uwWaterColor", { label: "water color" })
     .on("change", onUwChange);
   uwFolder
     .addBinding(params, "uwSunColor", { label: "sun color" })
+    .on("change", onUwChange);
+  uwFolder
+    .addBinding(params, "uwSunElevation", {
+      label: "sun elevation",
+      min: 0,
+      max: 90,
+      step: 0.1,
+    })
+    .on("change", onUwChange);
+  uwFolder
+    .addBinding(params, "uwSunAzimuth", {
+      label: "sun azimuth",
+      min: -180,
+      max: 180,
+      step: 0.1,
+    })
     .on("change", onUwChange);
   uwFolder
     .addBinding(params, "uwDistortion", {
@@ -580,38 +651,16 @@ export function createToolsPanel({
     })
     .on("change", onUwChange);
   uwFolder
-    .addBinding(params, "uwCaustics", { label: "caustics" })
-    .on("change", onUwChange);
-  uwFolder
-    .addBinding(params, "uwCausticStrength", {
-      label: "caustic strength",
-      min: 0,
-      max: 2,
-      step: 0.05,
-    })
-    .on("change", onUwChange);
-  uwFolder
-    .addBinding(params, "uwCausticScale", {
-      label: "caustic scale",
-      min: 0.05,
-      max: 1.5,
-      step: 0.01,
-    })
-    .on("change", onUwChange);
-  uwFolder
-    .addBinding(params, "uwCausticSpeed", {
-      label: "caustic speed",
-      min: 0,
-      max: 3,
-      step: 0.05,
-    })
-    .on("change", onUwChange);
-  uwFolder
     .addBinding(params, "uwLightFollow", { label: "light follows cam" })
     .on("change", onUwChange);
   uwFolder
     .addButton({ title: "Set light from camera (L)" })
-    .on("click", () => underwaterSystem?.setLightFromCamera());
+    .on("click", () => {
+      underwaterSystem?.setLightFromCamera();
+      uwFolder.refresh();
+      syncOrganismDirty();
+    });
+  syncUwShapeUi();
 
   // --- Settings: WebMIDI + CC mapping ---
   const midiFolder = settingsTab.addFolder({ title: "WebMIDI", expanded: false });

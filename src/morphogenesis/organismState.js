@@ -65,23 +65,24 @@ const VIEWER_KEYS = [
   "moveSpeed",
 ];
 
-/** Underwater volume + caustics (Settings → Underwater). */
+/** Underwater volume / plane (Settings → Underwater). */
 export const UNDERWATER_KEYS = [
   "uwEnabled",
   "uwShape",
   "uwPadding",
+  "uwPlaneSize",
+  "uwHeight",
+  "uwOvalRatio",
   "uwSegments",
   "uwSide",
   "uwWaterColor",
   "uwSunColor",
+  "uwSunElevation",
+  "uwSunAzimuth",
   "uwDistortion",
   "uwWaveSize",
   "uwWaveSpeed",
   "uwAlpha",
-  "uwCaustics",
-  "uwCausticStrength",
-  "uwCausticScale",
-  "uwCausticSpeed",
   "uwLightFollow",
 ];
 

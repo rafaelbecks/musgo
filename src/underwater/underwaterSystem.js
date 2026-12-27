@@ -1,42 +1,42 @@
 import * as THREE from "three";
 import { Water } from "three/addons/objects/Water.js";
 import { params } from "../config.js";
-import {
-  attachCausticsToMaterial,
-  createCausticTexture,
-  syncCausticUniforms,
-} from "./caustics.js";
 
 const WATER_NORMALS_URL = "./textures/waternormals.jpg";
 
 const SHAPE_OPTIONS = {
   Sphere: "sphere",
   Cube: "box",
+  Plane: "plane",
+  Circle: "circle",
+  Oval: "oval",
 };
 
+const FLAT_SHAPES = new Set(["plane", "circle", "oval"]);
+
 /**
- * Water volume around the live morph mesh (cartografias-style Three.js Water
- * envelope) plus projected caustics. Organism materials stay untouched aside
- * from a non-destructive caustic compile hook.
+ * Water around the live morph mesh: closed volumes (sphere / cube) or a
+ * Topografías-style flat surface (plane / circle / oval) with size, height,
+ * and sun azimuth.
  */
 export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
   const { scene, camera, controls, light } = sceneSystem;
 
   let water = null;
   let waterNormals = null;
-  let causticAnim = null;
-  let causticLight = null;
-  let detachCaustics = null;
   let enabled = false;
   let settingLight = false;
   let builtKey = null;
-  let causticOffset = new THREE.Vector2();
 
   const sun = new THREE.Vector3();
   const boundsBox = new THREE.Box3();
   const boundsSize = new THREE.Vector3();
   const boundsCenter = new THREE.Vector3();
-  const lightDir = new THREE.Vector3(2, 2, -1).normalize();
+  const lightDir = new THREE.Vector3();
+
+  function isFlatShape(shape = params.uwShape) {
+    return FLAT_SHAPES.has(shape);
+  }
 
   function loadWaterNormals() {
     if (waterNormals) return waterNormals;
@@ -62,6 +62,7 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
   }
 
   function waterSide() {
+    if (isFlatShape()) return THREE.DoubleSide;
     switch (params.uwSide) {
       case "inside":
         return THREE.BackSide;
@@ -70,6 +71,11 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
       default:
         return THREE.DoubleSide;
     }
+  }
+
+  function flatExtent(bounds) {
+    const span = Math.max(bounds.size.x, bounds.size.z, bounds.radius * 2, 0.4);
+    return Math.max(0.4, span * params.uwPlaneSize);
   }
 
   function createEnvelopeGeometry(bounds) {
@@ -82,6 +88,21 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
       const d = Math.max(0.2, bounds.size.z * pad);
       const div = Math.max(1, Math.floor(segments * 0.25));
       return new THREE.BoxGeometry(w, h, d, div, div, div);
+    }
+
+    if (params.uwShape === "plane") {
+      const extent = flatExtent(bounds);
+      return new THREE.PlaneGeometry(extent, extent, 1, 1);
+    }
+
+    if (params.uwShape === "circle" || params.uwShape === "oval") {
+      const radius = flatExtent(bounds) * 0.5;
+      const geo = new THREE.CircleGeometry(radius, segments);
+      if (params.uwShape === "oval") {
+        const ratio = Math.max(0.25, params.uwOvalRatio);
+        geo.scale(ratio, 1 / ratio, 1);
+      }
+      return geo;
     }
 
     const r = Math.max(0.15, bounds.radius * pad);
@@ -107,10 +128,29 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
     });
   }
 
+  function sunFromAngles(elevation, azimuth) {
+    const phi = THREE.MathUtils.degToRad(90 - elevation);
+    const theta = THREE.MathUtils.degToRad(azimuth);
+    sun.setFromSphericalCoords(1, phi, theta);
+    lightDir.copy(sun).normalize();
+  }
+
+  function anglesFromDirection(dir) {
+    const n = dir.clone().normalize();
+    const elevation = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(n.y, -1, 1)));
+    const azimuth = THREE.MathUtils.radToDeg(Math.atan2(n.x, n.z));
+    return { elevation, azimuth };
+  }
+
   function updateSunFromLightDir() {
     if (!water) return;
     sun.copy(lightDir).normalize();
     water.material.uniforms.sunDirection.value.copy(sun);
+  }
+
+  function applySunFromParams() {
+    sunFromAngles(params.uwSunElevation, params.uwSunAzimuth);
+    updateSunFromLightDir();
   }
 
   function applyWaterUniforms() {
@@ -124,13 +164,16 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
     water.material.side = waterSide();
     water.material.transparent = params.uwAlpha < 0.999;
     water.material.needsUpdate = true;
-    updateSunFromLightDir();
+    if (!(settingLight || params.uwLightFollow)) applySunFromParams();
+    else updateSunFromLightDir();
   }
 
   function geometryKey(bounds) {
     return [
       params.uwShape,
       params.uwPadding.toFixed(2),
+      params.uwPlaneSize.toFixed(2),
+      params.uwOvalRatio.toFixed(2),
       params.uwSegments,
       params.uwSide,
       bounds.size.x.toFixed(2),
@@ -139,11 +182,22 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
     ].join("|");
   }
 
+  function applyTransform(bounds) {
+    if (!water) return;
+    if (isFlatShape()) {
+      water.rotation.set(-Math.PI / 2, 0, 0);
+      water.position.set(bounds.center.x, bounds.center.y + params.uwHeight, bounds.center.z);
+    } else {
+      water.rotation.set(0, 0, 0);
+      water.position.copy(bounds.center);
+    }
+  }
+
   function rebuildEnvelope(force = false) {
     const bounds = getMeshBounds();
     const key = geometryKey(bounds);
     if (!force && water && builtKey === key) {
-      water.position.copy(bounds.center);
+      applyTransform(bounds);
       return;
     }
 
@@ -157,87 +211,27 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
       scene.add(water);
     }
 
-    water.position.copy(bounds.center);
-    water.rotation.set(0, 0, 0);
+    applyTransform(bounds);
     applyWaterUniforms();
     builtKey = key;
   }
 
-  function ensureCausticLight() {
-    if (causticLight) return;
-    causticAnim = createCausticTexture(128);
-    causticLight = new THREE.SpotLight(0xa8e8ff, params.uwCausticStrength * 8);
-    causticLight.angle = Math.PI / 4;
-    causticLight.penumbra = 0.6;
-    causticLight.decay = 1.5;
-    causticLight.distance = 40;
-    causticLight.castShadow = false;
-    causticLight.map = causticAnim.texture;
-    causticLight.target = new THREE.Object3D();
-    scene.add(causticLight);
-    scene.add(causticLight.target);
-  }
-
-  function placeCausticLight(bounds) {
-    if (!causticLight) return;
-    const dist = Math.max(bounds.radius * 2.5, 2);
-    causticLight.position
-      .copy(bounds.center)
-      .addScaledVector(lightDir, dist);
-    causticLight.target.position.copy(bounds.center);
-    causticLight.target.updateMatrixWorld();
-    causticLight.intensity = params.uwCausticStrength * 10;
-    causticLight.distance = dist * 4;
-  }
-
-  function attachToMorph() {
-    detachFromMorph();
-    const mesh = morphSystem.getAnalysisMesh?.();
-    if (!mesh?.material) return;
-    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    const detachFns = materials.map((mat) => attachCausticsToMaterial(mat));
-    detachCaustics = () => {
-      for (const fn of detachFns) fn();
-    };
-  }
-
-  function detachFromMorph() {
-    if (detachCaustics) {
-      detachCaustics();
-      detachCaustics = null;
-    }
-  }
-
-  function syncMorphCaustics() {
-    const mesh = morphSystem.getAnalysisMesh?.();
-    if (!mesh?.material || !causticAnim) return;
-    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    const opts = {
-      map: causticAnim.texture,
-      strength: params.uwCausticStrength * 0.85,
-      scale: params.uwCausticScale,
-      enabled: enabled && params.uwCaustics,
-      offsetX: causticOffset.x,
-      offsetY: causticOffset.y,
-    };
-    for (const mat of materials) {
-      syncCausticUniforms(mat, opts);
-    }
-  }
-
-  function setLightFromCamera() {
+  function setLightFromCamera({ writeParams = true } = {}) {
     lightDir.copy(camera.position).sub(controls.target).normalize();
-    if (lightDir.lengthSq() < 1e-6) lightDir.set(2, 2, -1).normalize();
+    if (lightDir.lengthSq() < 1e-6) {
+      sunFromAngles(params.uwSunElevation, params.uwSunAzimuth);
+    }
+    if (writeParams) {
+      const { elevation, azimuth } = anglesFromDirection(lightDir);
+      params.uwSunElevation = elevation;
+      params.uwSunAzimuth = azimuth;
+    }
     updateSunFromLightDir();
-    if (enabled) {
-      placeCausticLight(getMeshBounds());
-      // Also nudge studio key light for coherence
-      if (light) {
-        const bounds = getMeshBounds();
-        light.position
-          .copy(bounds.center)
-          .addScaledVector(lightDir, Math.max(bounds.radius * 3, 4));
-      }
+    if (enabled && light) {
+      const bounds = getMeshBounds();
+      light.position
+        .copy(bounds.center)
+        .addScaledVector(lightDir, Math.max(bounds.radius * 3, 4));
     }
   }
 
@@ -277,34 +271,19 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
     }
 
     if (value) {
-      ensureCausticLight();
       rebuildEnvelope(true);
-      attachToMorph();
-      placeCausticLight(getMeshBounds());
       applyWaterUniforms();
-      syncMorphCaustics();
       connectInput();
       enabled = true;
       params.uwEnabled = true;
     } else {
       disconnectInput();
-      detachFromMorph();
       if (water) {
         scene.remove(water);
         water.geometry.dispose();
         water.material.dispose();
         water = null;
         builtKey = null;
-      }
-      if (causticLight) {
-        scene.remove(causticLight);
-        scene.remove(causticLight.target);
-        causticLight.dispose?.();
-        causticLight = null;
-      }
-      if (causticAnim) {
-        causticAnim.dispose();
-        causticAnim = null;
       }
       enabled = false;
       params.uwEnabled = false;
@@ -322,16 +301,11 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
     }
     rebuildEnvelope();
     applyWaterUniforms();
-    placeCausticLight(getMeshBounds());
-    syncMorphCaustics();
   }
 
   function refreshFromMorph() {
     if (!enabled) return;
     rebuildEnvelope(true);
-    attachToMorph();
-    placeCausticLight(getMeshBounds());
-    syncMorphCaustics();
   }
 
   function applyParams() {
@@ -341,47 +315,29 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
     }
     if (!enabled) return;
     rebuildEnvelope(true);
-    attachToMorph();
     applyWaterUniforms();
-    placeCausticLight(getMeshBounds());
-    syncMorphCaustics();
   }
 
   function update(delta) {
     if (!enabled) return;
 
     if (settingLight || params.uwLightFollow) {
-      setLightFromCamera();
+      setLightFromCamera({ writeParams: settingLight });
+    } else {
+      applySunFromParams();
     }
 
     if (water) {
       water.material.uniforms.time.value += delta * params.uwWaveSpeed;
-      const bounds = getMeshBounds();
-      water.position.copy(bounds.center);
-    }
-
-    if (causticAnim && params.uwCaustics) {
-      // Full canvas rewrite is expensive — throttle to ~20fps
-      if (!update._acc) update._acc = 0;
-      update._acc += delta;
-      if (update._acc >= 0.05) {
-        causticAnim.update(update._acc, params.uwCausticSpeed);
-        causticOffset.x += update._acc * 0.08 * params.uwCausticSpeed;
-        causticOffset.y += update._acc * 0.05 * params.uwCausticSpeed;
-        update._acc = 0;
-        syncMorphCaustics();
-      }
-    }
-
-    if (causticLight) {
-      causticLight.visible = params.uwCaustics;
-      causticLight.intensity = params.uwCausticStrength * 10;
+      applyTransform(getMeshBounds());
     }
   }
 
   function onResize() {
     // Mirror RT resizes with renderer; nothing extra required
   }
+
+  applySunFromParams();
 
   return {
     setEnabled,
@@ -392,6 +348,7 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
     applyParams,
     sync,
     setLightFromCamera,
+    isFlatShape,
     SHAPE_OPTIONS,
     dispose() {
       setEnabled(false);
