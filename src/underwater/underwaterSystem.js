@@ -16,9 +16,10 @@ const FLAT_SHAPES = new Set(["plane", "circle", "oval"]);
 
 /**
  * Scene water object: closed volumes (sphere / cube) or a flat surface
- * (plane / circle / oval) with its own size, position, and rotation.
+ * (plane / circle / oval). Size is a scale on the largest organism in
+ * the scene; position and rotation stay independent.
  */
-export function createUnderwaterSystem({ sceneSystem }) {
+export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
   const { scene, camera, controls, light } = sceneSystem;
 
   let water = null;
@@ -30,6 +31,10 @@ export function createUnderwaterSystem({ sceneSystem }) {
   const sun = new THREE.Vector3();
   const lightDir = new THREE.Vector3();
   const waterCenter = new THREE.Vector3();
+  const boundsBox = new THREE.Box3();
+  const boundsSize = new THREE.Vector3();
+  const organismSize = new THREE.Vector3(2, 2, 2);
+  const organismSizeOut = new THREE.Vector3(2, 2, 2);
 
   function isFlatShape(shape = params.uwShape) {
     return FLAT_SHAPES.has(shape);
@@ -55,48 +60,86 @@ export function createUnderwaterSystem({ sceneSystem }) {
     }
   }
 
-  function clampSize(value, fallback = 3) {
+  function clampScale(value, fallback = 1.35) {
     const n = Number(value);
-    return Number.isFinite(n) ? Math.max(0.2, n) : fallback;
+    return Number.isFinite(n) ? Math.max(1, n) : fallback;
   }
 
-  function flatExtent() {
-    return clampSize(params.uwPlaneSize, 6);
+  function largestOrganismSize() {
+    const meshes = morphSystem?.getOrganismMeshes?.() ?? [];
+    let bestScore = -1;
+    organismSize.set(2, 2, 2);
+    for (const mesh of meshes) {
+      if (!mesh) continue;
+      mesh.updateMatrixWorld(true);
+      boundsBox.setFromObject(mesh);
+      if (boundsBox.isEmpty()) continue;
+      boundsBox.getSize(boundsSize);
+      const score = boundsSize.length();
+      if (score > bestScore) {
+        bestScore = score;
+        organismSize.copy(boundsSize);
+      }
+    }
+    if (bestScore < 0) {
+      const mesh = morphSystem?.getAnalysisMesh?.();
+      if (mesh) {
+        mesh.updateMatrixWorld(true);
+        boundsBox.setFromObject(mesh);
+        if (!boundsBox.isEmpty()) boundsBox.getSize(organismSize);
+      }
+    }
+    organismSize.x = Math.max(organismSize.x, 0.4);
+    organismSize.y = Math.max(organismSize.y, 0.4);
+    organismSize.z = Math.max(organismSize.z, 0.4);
+    organismSizeOut.copy(organismSize);
+    return organismSizeOut;
+  }
+
+  function organismRadius(size = largestOrganismSize()) {
+    return size.length() * 0.5;
+  }
+
+  function flatExtent(size = largestOrganismSize()) {
+    const span = Math.max(size.x, size.z, organismRadius(size) * 2, 0.4);
+    return span * clampScale(params.uwPlaneSize, 2.5);
   }
 
   function waterRadius() {
-    if (isFlatShape()) return flatExtent() * 0.5;
+    const size = largestOrganismSize();
+    if (isFlatShape()) return flatExtent(size) * 0.5;
     if (params.uwShape === "box") {
       return (
         0.5 *
         Math.hypot(
-          clampSize(params.uwSizeX),
-          clampSize(params.uwSizeY),
-          clampSize(params.uwSizeZ)
+          size.x * clampScale(params.uwSizeX),
+          size.y * clampScale(params.uwSizeY),
+          size.z * clampScale(params.uwSizeZ)
         )
       );
     }
-    return clampSize(params.uwSize) * 0.5;
+    return organismRadius(size) * clampScale(params.uwSize);
   }
 
   function createEnvelopeGeometry() {
     const segments = Math.max(16, Math.floor(params.uwSegments));
+    const size = largestOrganismSize();
 
     if (params.uwShape === "box") {
-      const w = clampSize(params.uwSizeX);
-      const h = clampSize(params.uwSizeY);
-      const d = clampSize(params.uwSizeZ);
+      const w = size.x * clampScale(params.uwSizeX);
+      const h = size.y * clampScale(params.uwSizeY);
+      const d = size.z * clampScale(params.uwSizeZ);
       const div = Math.max(1, Math.floor(segments * 0.25));
       return new THREE.BoxGeometry(w, h, d, div, div, div);
     }
 
     if (params.uwShape === "plane") {
-      const extent = flatExtent();
+      const extent = flatExtent(size);
       return new THREE.PlaneGeometry(extent, extent, 1, 1);
     }
 
     if (params.uwShape === "circle" || params.uwShape === "oval") {
-      const radius = flatExtent() * 0.5;
+      const radius = flatExtent(size) * 0.5;
       const geo = new THREE.CircleGeometry(radius, segments);
       if (params.uwShape === "oval") {
         const ratio = Math.max(0.25, params.uwOvalRatio);
@@ -105,7 +148,7 @@ export function createUnderwaterSystem({ sceneSystem }) {
       return geo;
     }
 
-    const r = clampSize(params.uwSize) * 0.5;
+    const r = organismRadius(size) * clampScale(params.uwSize);
     return new THREE.SphereGeometry(
       r,
       segments,
@@ -169,6 +212,7 @@ export function createUnderwaterSystem({ sceneSystem }) {
   }
 
   function geometryKey() {
+    const size = largestOrganismSize();
     return [
       params.uwShape,
       Number(params.uwSize).toFixed(2),
@@ -179,6 +223,9 @@ export function createUnderwaterSystem({ sceneSystem }) {
       Number(params.uwOvalRatio).toFixed(2),
       params.uwSegments,
       params.uwSide,
+      size.x.toFixed(2),
+      size.y.toFixed(2),
+      size.z.toFixed(2),
     ].join("|");
   }
 
@@ -336,7 +383,7 @@ export function createUnderwaterSystem({ sceneSystem }) {
 
     if (water) {
       water.material.uniforms.time.value += delta * params.uwWaveSpeed;
-      applyTransform();
+      rebuildEnvelope();
     }
   }
 

@@ -584,8 +584,8 @@ export function createToolsPanel({
     uwFolder
       .addBinding(params, "uwSize", {
         label: "size",
-        min: 0.2,
-        max: 40,
+        min: 1,
+        max: 24,
         step: 0.05,
       })
       .on("change", onUwChange)
@@ -594,8 +594,8 @@ export function createToolsPanel({
     uwFolder
       .addBinding(params, "uwSizeX", {
         label: "width",
-        min: 0.2,
-        max: 40,
+        min: 1,
+        max: 24,
         step: 0.05,
       })
       .on("change", onUwChange)
@@ -604,8 +604,8 @@ export function createToolsPanel({
     uwFolder
       .addBinding(params, "uwSizeY", {
         label: "height",
-        min: 0.2,
-        max: 40,
+        min: 1,
+        max: 24,
         step: 0.05,
       })
       .on("change", onUwChange)
@@ -614,8 +614,8 @@ export function createToolsPanel({
     uwFolder
       .addBinding(params, "uwSizeZ", {
         label: "depth",
-        min: 0.2,
-        max: 40,
+        min: 1,
+        max: 24,
         step: 0.05,
       })
       .on("change", onUwChange)
@@ -624,8 +624,8 @@ export function createToolsPanel({
     uwFolder
       .addBinding(params, "uwPlaneSize", {
         label: "size",
-        min: 0.4,
-        max: 40,
+        min: 1,
+        max: 24,
         step: 0.05,
       })
       .on("change", onUwChange)

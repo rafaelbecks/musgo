@@ -181,28 +181,22 @@ function commitSceneSnapshot() {
   sceneHooks?.commitActive?.();
 }
 
-/** Old files sized water from the organism; map that padding onto a world size. */
+/** Old files used padding as a scale on the organism; keep that as relative size. */
 function migrateLegacyWaterObject(underwater) {
-  const hasOwnSize =
-    underwater.uwSize !== undefined ||
-    underwater.uwSizeX !== undefined ||
-    underwater.uwPosX !== undefined;
-  if (hasOwnSize) return;
+  if (underwater.uwSize !== undefined || underwater.uwSizeX !== undefined) return;
   const pad = Number(underwater.uwPadding);
   if (Number.isFinite(pad) && pad > 0) {
-    const size = Math.max(0.4, pad * 2);
+    const size = Math.max(1, pad);
     viewerParams.uwSize = size;
     viewerParams.uwSizeX = size;
     viewerParams.uwSizeY = size;
     viewerParams.uwSizeZ = size;
   }
-  const plane = Number(underwater.uwPlaneSize);
-  if (Number.isFinite(plane) && plane > 0) {
-    viewerParams.uwPlaneSize = Math.max(0.4, plane * 2.4);
-  }
-  if (underwater.uwHeight !== undefined && Number.isFinite(Number(underwater.uwHeight))) {
-    viewerParams.uwPosY = Number(underwater.uwHeight);
-    viewerParams.uwHeight = 0;
+  if (underwater.uwPlaneSize !== undefined) {
+    const plane = Number(underwater.uwPlaneSize);
+    if (Number.isFinite(plane) && plane > 0) {
+      viewerParams.uwPlaneSize = Math.max(1, plane);
+    }
   }
 }
 

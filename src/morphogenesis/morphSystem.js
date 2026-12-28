@@ -2882,6 +2882,7 @@ export function createMorphSystem({
     usesMultiModelMaterial: () => activeModelUsesMultiMaterial,
     dispose,
     getAnalysisMesh,
+    getOrganismMeshes: organismMeshes,
     getSculptRevision,
     bumpSculptRevision,
     captureSculptSnapshot,
