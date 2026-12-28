@@ -196,11 +196,11 @@ function fieldLabel(section, key, value) {
   if (section === "modulation") return "modulación";
   if (key === "shape") return `primitive → ${SHAPE_LABELS[value] || value}`;
   if (key === "environment") return `entorno → ${value}`;
-  if (key === "uwEnabled") return value ? "underwater on" : "underwater off";
+  if (key === "uwEnabled") return value ? "water object on" : "water object off";
   if (section === "underwater") {
     const raw = key.replace(/^uw/, "");
     const name = raw.charAt(0).toLowerCase() + raw.slice(1);
-    return `underwater ${name}`;
+    return `water object ${name}`;
   }
   if (section === "midi") {
     if (key === "webMidiEnabled") return value ? "MIDI on" : "MIDI off";

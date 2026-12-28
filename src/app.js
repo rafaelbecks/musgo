@@ -111,7 +111,6 @@ export async function bootApp({
 
   const underwaterSystem = createUnderwaterSystem({
     sceneSystem,
-    morphSystem,
   });
 
   initPanelResize({

@@ -15,11 +15,10 @@ const SHAPE_OPTIONS = {
 const FLAT_SHAPES = new Set(["plane", "circle", "oval"]);
 
 /**
- * Water around the live morph mesh: closed volumes (sphere / cube) or a
- * Topografías-style flat surface (plane / circle / oval) with size, height,
- * and sun azimuth.
+ * Scene water object: closed volumes (sphere / cube) or a flat surface
+ * (plane / circle / oval) with its own size, position, and rotation.
  */
-export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
+export function createUnderwaterSystem({ sceneSystem }) {
   const { scene, camera, controls, light } = sceneSystem;
 
   let water = null;
@@ -29,10 +28,8 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
   let builtKey = null;
 
   const sun = new THREE.Vector3();
-  const boundsBox = new THREE.Box3();
-  const boundsSize = new THREE.Vector3();
-  const boundsCenter = new THREE.Vector3();
   const lightDir = new THREE.Vector3();
+  const waterCenter = new THREE.Vector3();
 
   function isFlatShape(shape = params.uwShape) {
     return FLAT_SHAPES.has(shape);
@@ -44,21 +41,6 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     });
     return waterNormals;
-  }
-
-  function getMeshBounds() {
-    const mesh = morphSystem.getAnalysisMesh?.();
-    if (!mesh) {
-      boundsCenter.set(0, 0, 0);
-      boundsSize.set(2, 2, 2);
-      return { center: boundsCenter, size: boundsSize, radius: 1.5 };
-    }
-    mesh.updateMatrixWorld(true);
-    boundsBox.setFromObject(mesh);
-    boundsBox.getCenter(boundsCenter);
-    boundsBox.getSize(boundsSize);
-    const radius = boundsSize.length() * 0.5;
-    return { center: boundsCenter.clone(), size: boundsSize.clone(), radius };
   }
 
   function waterSide() {
@@ -73,30 +55,48 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
     }
   }
 
-  function flatExtent(bounds) {
-    const span = Math.max(bounds.size.x, bounds.size.z, bounds.radius * 2, 0.4);
-    return Math.max(0.4, span * params.uwPlaneSize);
+  function clampSize(value, fallback = 3) {
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.max(0.2, n) : fallback;
   }
 
-  function createEnvelopeGeometry(bounds) {
-    const pad = params.uwPadding;
+  function flatExtent() {
+    return clampSize(params.uwPlaneSize, 6);
+  }
+
+  function waterRadius() {
+    if (isFlatShape()) return flatExtent() * 0.5;
+    if (params.uwShape === "box") {
+      return (
+        0.5 *
+        Math.hypot(
+          clampSize(params.uwSizeX),
+          clampSize(params.uwSizeY),
+          clampSize(params.uwSizeZ)
+        )
+      );
+    }
+    return clampSize(params.uwSize) * 0.5;
+  }
+
+  function createEnvelopeGeometry() {
     const segments = Math.max(16, Math.floor(params.uwSegments));
 
     if (params.uwShape === "box") {
-      const w = Math.max(0.2, bounds.size.x * pad);
-      const h = Math.max(0.2, bounds.size.y * pad);
-      const d = Math.max(0.2, bounds.size.z * pad);
+      const w = clampSize(params.uwSizeX);
+      const h = clampSize(params.uwSizeY);
+      const d = clampSize(params.uwSizeZ);
       const div = Math.max(1, Math.floor(segments * 0.25));
       return new THREE.BoxGeometry(w, h, d, div, div, div);
     }
 
     if (params.uwShape === "plane") {
-      const extent = flatExtent(bounds);
+      const extent = flatExtent();
       return new THREE.PlaneGeometry(extent, extent, 1, 1);
     }
 
     if (params.uwShape === "circle" || params.uwShape === "oval") {
-      const radius = flatExtent(bounds) * 0.5;
+      const radius = flatExtent() * 0.5;
       const geo = new THREE.CircleGeometry(radius, segments);
       if (params.uwShape === "oval") {
         const ratio = Math.max(0.25, params.uwOvalRatio);
@@ -105,7 +105,7 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
       return geo;
     }
 
-    const r = Math.max(0.15, bounds.radius * pad);
+    const r = clampSize(params.uwSize) * 0.5;
     return new THREE.SphereGeometry(
       r,
       segments,
@@ -168,40 +168,46 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
     else updateSunFromLightDir();
   }
 
-  function geometryKey(bounds) {
+  function geometryKey() {
     return [
       params.uwShape,
-      params.uwPadding.toFixed(2),
-      params.uwPlaneSize.toFixed(2),
-      params.uwOvalRatio.toFixed(2),
+      Number(params.uwSize).toFixed(2),
+      Number(params.uwSizeX).toFixed(2),
+      Number(params.uwSizeY).toFixed(2),
+      Number(params.uwSizeZ).toFixed(2),
+      Number(params.uwPlaneSize).toFixed(2),
+      Number(params.uwOvalRatio).toFixed(2),
       params.uwSegments,
       params.uwSide,
-      bounds.size.x.toFixed(2),
-      bounds.size.y.toFixed(2),
-      bounds.size.z.toFixed(2),
     ].join("|");
   }
 
-  function applyTransform(bounds) {
+  function applyTransform() {
     if (!water) return;
+    const x = Number(params.uwPosX) || 0;
+    const y = Number(params.uwPosY) || 0;
+    const z = Number(params.uwPosZ) || 0;
+    const rx = Number(params.uwRotX) || 0;
+    const ry = Number(params.uwRotY) || 0;
+    const rz = Number(params.uwRotZ) || 0;
     if (isFlatShape()) {
-      water.rotation.set(-Math.PI / 2, 0, 0);
-      water.position.set(bounds.center.x, bounds.center.y + params.uwHeight, bounds.center.z);
+      water.rotation.set(-Math.PI / 2 + rx, ry, rz);
+      water.position.set(x, y + (Number(params.uwHeight) || 0), z);
     } else {
-      water.rotation.set(0, 0, 0);
-      water.position.copy(bounds.center);
+      water.rotation.set(rx, ry, rz);
+      water.position.set(x, y, z);
     }
+    waterCenter.copy(water.position);
   }
 
   function rebuildEnvelope(force = false) {
-    const bounds = getMeshBounds();
-    const key = geometryKey(bounds);
+    const key = geometryKey();
     if (!force && water && builtKey === key) {
-      applyTransform(bounds);
+      applyTransform();
       return;
     }
 
-    const geometry = createEnvelopeGeometry(bounds);
+    const geometry = createEnvelopeGeometry();
     if (water) {
       water.geometry.dispose();
       water.geometry = geometry;
@@ -211,7 +217,7 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
       scene.add(water);
     }
 
-    applyTransform(bounds);
+    applyTransform();
     applyWaterUniforms();
     builtKey = key;
   }
@@ -228,10 +234,10 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
     }
     updateSunFromLightDir();
     if (enabled && light) {
-      const bounds = getMeshBounds();
+      applyTransform();
       light.position
-        .copy(bounds.center)
-        .addScaledVector(lightDir, Math.max(bounds.radius * 3, 4));
+        .copy(waterCenter)
+        .addScaledVector(lightDir, Math.max(waterRadius() * 3, 4));
     }
   }
 
@@ -305,7 +311,8 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
 
   function refreshFromMorph() {
     if (!enabled) return;
-    rebuildEnvelope(true);
+    rebuildEnvelope();
+    applyWaterUniforms();
   }
 
   function applyParams() {
@@ -329,7 +336,7 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
 
     if (water) {
       water.material.uniforms.time.value += delta * params.uwWaveSpeed;
-      applyTransform(getMeshBounds());
+      applyTransform();
     }
   }
 

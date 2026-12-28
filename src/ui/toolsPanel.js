@@ -1,4 +1,5 @@
 import { Pane } from "tweakpane";
+import * as TweakpaneRotationInputPlugin from "@0b5vr/tweakpane-plugin-rotation";
 import {
   params,
   ENV_CATEGORIES,
@@ -67,6 +68,7 @@ export function createToolsPanel({
   underwaterSystem,
 }) {
   const pane = new Pane({ container });
+  pane.registerPlugin(TweakpaneRotationInputPlugin);
 
   const tab = pane.addTab({
     pages: [
@@ -307,6 +309,7 @@ export function createToolsPanel({
   let customEnvFile = null;
   let customEnvFileBinding = null;
   let syncUwShapeUi = () => {};
+  let syncUwTransformUi = () => {};
   const morphUiReady = setupMorphUI(morphTab, morphSystem, async () => {
     await onRefresh?.();
     morphUi?.refreshModelTexture?.();
@@ -325,7 +328,10 @@ export function createToolsPanel({
         onEnvironmentChange?.();
       }
     },
-    refreshPane: () => pane.refresh(),
+    refreshPane: () => {
+      syncUwTransformUi();
+      pane.refresh();
+    },
     onOrganismLoaded: async (
       state,
       { resetMissingAssets = false, afterMorph = false } = {}
@@ -334,6 +340,7 @@ export function createToolsPanel({
       if (afterMorph) {
         underwaterSystem?.applyParams();
         syncUwShapeUi();
+        syncUwTransformUi();
         return;
       }
 
@@ -380,6 +387,7 @@ export function createToolsPanel({
       modulationUi.refresh();
       pane.refresh();
       syncUwShapeUi();
+      syncUwTransformUi();
     },
   }).then((api) => {
     morphUi = api;
@@ -513,21 +521,42 @@ export function createToolsPanel({
   }
   syncCustomEnvFolder();
 
-  const uwFolder = viewTab.addFolder({ title: "Underwater", expanded: false });
+  const uwFolder = viewTab.addFolder({ title: "Water object", expanded: false });
   const uwFlatBindings = [];
   const uwVolumeBindings = [];
+  const uwSphereBindings = [];
+  const uwBoxBindings = [];
   const uwOvalBindings = [];
+  const waterRotation = {
+    euler: {
+      x: params.uwRotX,
+      y: params.uwRotY,
+      z: params.uwRotZ,
+    },
+  };
+  let waterRotationInput = null;
+  syncUwTransformUi = () => {
+    waterRotation.euler.x = params.uwRotX;
+    waterRotation.euler.y = params.uwRotY;
+    waterRotation.euler.z = params.uwRotZ;
+    waterRotationInput?.refresh();
+  };
   syncUwShapeUi = () => {
     const flat = underwaterSystem?.isFlatShape?.(params.uwShape) ?? false;
     for (const binding of uwFlatBindings) binding.hidden = !flat;
     for (const binding of uwVolumeBindings) binding.hidden = flat;
+    for (const binding of uwSphereBindings) {
+      binding.hidden = flat || params.uwShape === "box";
+    }
+    for (const binding of uwBoxBindings) {
+      binding.hidden = params.uwShape !== "box";
+    }
     for (const binding of uwOvalBindings) {
       binding.hidden = params.uwShape !== "oval";
     }
   };
   const onUwChange = () => {
     underwaterSystem?.applyParams();
-    syncUwShapeUi();
     syncOrganismDirty();
   };
   uwFolder
@@ -547,13 +576,46 @@ export function createToolsPanel({
         Oval: "oval",
       },
     })
-    .on("change", onUwChange);
-  uwVolumeBindings.push(
+    .on("change", () => {
+      onUwChange();
+      syncUwShapeUi();
+    });
+  uwSphereBindings.push(
     uwFolder
-      .addBinding(params, "uwPadding", {
-        label: "padding",
-        min: 1.05,
-        max: 10,
+      .addBinding(params, "uwSize", {
+        label: "size",
+        min: 0.2,
+        max: 40,
+        step: 0.05,
+      })
+      .on("change", onUwChange)
+  );
+  uwBoxBindings.push(
+    uwFolder
+      .addBinding(params, "uwSizeX", {
+        label: "width",
+        min: 0.2,
+        max: 40,
+        step: 0.05,
+      })
+      .on("change", onUwChange)
+  );
+  uwBoxBindings.push(
+    uwFolder
+      .addBinding(params, "uwSizeY", {
+        label: "height",
+        min: 0.2,
+        max: 40,
+        step: 0.05,
+      })
+      .on("change", onUwChange)
+  );
+  uwBoxBindings.push(
+    uwFolder
+      .addBinding(params, "uwSizeZ", {
+        label: "depth",
+        min: 0.2,
+        max: 40,
         step: 0.05,
       })
       .on("change", onUwChange)
@@ -561,9 +623,9 @@ export function createToolsPanel({
   uwFlatBindings.push(
     uwFolder
       .addBinding(params, "uwPlaneSize", {
-        label: "plane size",
-        min: 0.5,
-        max: 12,
+        label: "size",
+        min: 0.4,
+        max: 40,
         step: 0.05,
       })
       .on("change", onUwChange)
@@ -572,8 +634,8 @@ export function createToolsPanel({
     uwFolder
       .addBinding(params, "uwHeight", {
         label: "height",
-        min: -8,
-        max: 8,
+        min: -20,
+        max: 20,
         step: 0.05,
       })
       .on("change", onUwChange)
@@ -596,6 +658,41 @@ export function createToolsPanel({
       })
       .on("change", onUwChange)
   );
+  uwFolder
+    .addBinding(params, "uwPosX", { label: "x", min: -40, max: 40, step: 0.05 })
+    .on("change", onUwChange);
+  uwFolder
+    .addBinding(params, "uwPosY", { label: "y", min: -40, max: 40, step: 0.05 })
+    .on("change", onUwChange);
+  uwFolder
+    .addBinding(params, "uwPosZ", { label: "z", min: -40, max: 40, step: 0.05 })
+    .on("change", onUwChange);
+  waterRotationInput = uwFolder.addBinding(waterRotation, "euler", {
+    label: "rotation",
+    view: "rotation",
+    rotationMode: "euler",
+    order: "XYZ",
+    unit: "rad",
+    picker: "inline",
+    expanded: true,
+  });
+  let syncingWaterRotation = false;
+  waterRotationInput.on("change", () => {
+    if (syncingWaterRotation) return;
+    params.uwRotX = waterRotation.euler.x;
+    params.uwRotY = waterRotation.euler.y;
+    params.uwRotZ = waterRotation.euler.z;
+    onUwChange();
+  });
+  const syncWaterRotationFromParams = syncUwTransformUi;
+  syncUwTransformUi = () => {
+    syncingWaterRotation = true;
+    try {
+      syncWaterRotationFromParams();
+    } finally {
+      syncingWaterRotation = false;
+    }
+  };
   uwFolder
     .addBinding(params, "uwWaterColor", { label: "water color" })
     .on("change", onUwChange);

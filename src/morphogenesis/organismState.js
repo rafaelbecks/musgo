@@ -65,13 +65,23 @@ const VIEWER_KEYS = [
   "moveSpeed",
 ];
 
-/** Underwater volume / plane (Settings → Underwater). */
+/** Water object volume / plane (Settings → Water object). */
 export const UNDERWATER_KEYS = [
   "uwEnabled",
   "uwShape",
   "uwPadding",
+  "uwSize",
+  "uwSizeX",
+  "uwSizeY",
+  "uwSizeZ",
   "uwPlaneSize",
   "uwHeight",
+  "uwPosX",
+  "uwPosY",
+  "uwPosZ",
+  "uwRotX",
+  "uwRotY",
+  "uwRotZ",
   "uwOvalRatio",
   "uwSegments",
   "uwSide",
@@ -169,6 +179,31 @@ export function setOrganismSceneHooks(hooks) {
 
 function commitSceneSnapshot() {
   sceneHooks?.commitActive?.();
+}
+
+/** Old files sized water from the organism; map that padding onto a world size. */
+function migrateLegacyWaterObject(underwater) {
+  const hasOwnSize =
+    underwater.uwSize !== undefined ||
+    underwater.uwSizeX !== undefined ||
+    underwater.uwPosX !== undefined;
+  if (hasOwnSize) return;
+  const pad = Number(underwater.uwPadding);
+  if (Number.isFinite(pad) && pad > 0) {
+    const size = Math.max(0.4, pad * 2);
+    viewerParams.uwSize = size;
+    viewerParams.uwSizeX = size;
+    viewerParams.uwSizeY = size;
+    viewerParams.uwSizeZ = size;
+  }
+  const plane = Number(underwater.uwPlaneSize);
+  if (Number.isFinite(plane) && plane > 0) {
+    viewerParams.uwPlaneSize = Math.max(0.4, plane * 2.4);
+  }
+  if (underwater.uwHeight !== undefined && Number.isFinite(Number(underwater.uwHeight))) {
+    viewerParams.uwPosY = Number(underwater.uwHeight);
+    viewerParams.uwHeight = 0;
+  }
 }
 
 /** Restore morph / viewer / underwater to factory defaults (before file merge). */
@@ -417,6 +452,7 @@ export function applyOrganismState(state) {
         viewerParams[key] = underwater[key];
       }
     }
+    migrateLegacyWaterObject(underwater);
   }
 
   // Always replace LFOs from file (missing block → clear)

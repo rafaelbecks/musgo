@@ -1529,6 +1529,7 @@ export function createMorphSystem({
         position: [0, 0, 0],
         params: morphParams,
       });
+      inst.modulation = modulationSystem.serializeOrganismModulators();
       sceneState.instances.push(inst);
       sceneState.activeId = inst.id;
       loadedInstanceId = inst.id;
@@ -1550,7 +1551,10 @@ export function createMorphSystem({
     const params = mergedParams(inst?.params);
     const modulators = inst?.modulation?.modulators;
     if (modulators?.length) {
-      modulationSystem.applyListedModulators(params, modulators, resolveModParam);
+      const shape = params.shape;
+      modulationSystem.applyListedModulators(params, modulators, (category, key) =>
+        resolveModParam(category, key, shape)
+      );
     }
     return params;
   }
@@ -1563,7 +1567,9 @@ export function createMorphSystem({
   function presentSideMesh(obj, inst, delta) {
     const params = displayedParams(inst);
     const key = instanceGeometryKey(params);
-    if (obj.userData.key !== key || !obj.geometry) {
+    const flowingMssg =
+      params.shape === "mssg" && (params.mssgFlow ?? 0) > 0 && !params.mssgStill;
+    if (obj.userData.key !== key || !obj.geometry || flowingMssg) {
       const previous = obj.geometry;
       const geometry = geometryForParams(params, inst);
       ensureGeometryUVs(geometry);
@@ -2028,6 +2034,7 @@ export function createMorphSystem({
 
   function deselectScene() {
     if (!selectionActive) return;
+    if (usingCompose()) commitActiveInstance();
     selectionActive = false;
     syncGizmo();
   }
@@ -2442,12 +2449,22 @@ export function createMorphSystem({
     updateTransform();
   }
 
+  function composeMssgTicked(delta) {
+    if (tickMssg(morphParams, delta)) return true;
+    if (!usingCompose()) return false;
+    for (const inst of sceneState.instances) {
+      if (inst.id === loadedInstanceId) continue;
+      if (tickMssg(displayedParams(inst), delta)) return true;
+    }
+    return false;
+  }
+
   function update(delta) {
     if (morphParams.shape === "lenia") {
       const needsRemesh = tickLenia(morphParams, delta);
       if (needsRemesh) remeshLeniaCreature();
     }
-    if (tickMssg(morphParams, delta) && !liveRemeshedThisFrame && mesh) {
+    if (composeMssgTicked(delta) && !liveRemeshedThisFrame && mesh && morphParams.shape === "mssg") {
       swapLiveGeometry(createMorphGeometry("mssg", morphParams.extent, morphParams));
       builtKey = geometryConfigKey();
     }

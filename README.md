@@ -31,7 +31,7 @@ The app is deployed at **[musgo.luminode.studio](https://musgo.luminode.studio/)
 - Several organisms per scene, with undo and history
 - Sculpt brushes on any mesh
 - Material and image textures, noise deformation, HDR environments
-- Bloom and ordered-dither post-processing, underwater volume or water plane
+- Bloom and ordered-dither post-processing, and a water object (volume or plane)
 - LFO modulation and MIDI CC mapping for almost every parameter
 - Save and open `.organism` files; export GLB, OBJ, STL, or JSON
 - Example specimens and a photogrammetry model collection

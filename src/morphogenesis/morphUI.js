@@ -1557,7 +1557,7 @@ export async function setupMorphUI(
       resetMissingAssets: resetMissingAssets || !state,
     });
     await onChange?.();
-    // Sculpt changes bounds — apply before underwater/padding refresh.
+    // Sculpt can change the mesh after the water object is already placed.
     if (sculptSnapshot) {
       morphSystem.applySculptSnapshot?.(sculptSnapshot);
     } else if (state?.sculpt) {

@@ -137,7 +137,15 @@ export function getCategoryParams(categoryId) {
   return getCategory(categoryId)?.getParams() ?? [];
 }
 
-export function findModParam(categoryId, key) {
+export function findModParam(categoryId, key, shapeId = morphParams.shape) {
+  if (categoryId === "morphogenesis") {
+    const all = getSectionParams("shape", shapeId);
+    const commonKeys = new Set(SHAPE_COMMON.map((p) => p.key));
+    return (
+      modulableOnly(all.filter((p) => !commonKeys.has(p.key))).find((p) => p.key === key) ??
+      null
+    );
+  }
   return getCategoryParams(categoryId).find((p) => p.key === key) ?? null;
 }
 
@@ -150,6 +158,6 @@ export function getParamOptions(categoryId) {
 }
 
 /** Resolve a param def for the modulation system apply pass. */
-export function resolveModParam(categoryId, key) {
-  return findModParam(categoryId, key);
+export function resolveModParam(categoryId, key, shapeId = morphParams.shape) {
+  return findModParam(categoryId, key, shapeId);
 }
