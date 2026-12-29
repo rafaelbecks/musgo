@@ -113,7 +113,6 @@ export async function bootApp({
     sceneSystem,
     morphSystem,
   });
-
   initPanelResize({
     onResize: () => {
       sceneSystem.resize();

@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { Water } from "three/addons/objects/Water.js";
 import { params } from "../config.js";
+import { createUnderwaterLook } from "./underwaterLook.js";
+import { createWaterRipples } from "./waterRipples.js";
 
 const WATER_NORMALS_URL = "./textures/waternormals.jpg";
 
@@ -20,7 +22,7 @@ const FLAT_SHAPES = new Set(["plane", "circle", "oval"]);
  * the scene; position and rotation stay independent.
  */
 export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
-  const { scene, camera, controls, light } = sceneSystem;
+  const { scene, camera, controls, light, renderer } = sceneSystem;
 
   let water = null;
   let waterNormals = null;
@@ -35,6 +37,13 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
   const boundsSize = new THREE.Vector3();
   const organismSize = new THREE.Vector3(2, 2, 2);
   const organismSizeOut = new THREE.Vector3(2, 2, 2);
+  const underwaterLook = createUnderwaterLook({
+    scene,
+    camera,
+    morphSystem,
+    sceneSystem,
+  });
+  const waterRipples = createWaterRipples({ renderer });
 
   function isFlatShape(shape = params.uwShape) {
     return FLAT_SHAPES.has(shape);
@@ -156,8 +165,104 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
     );
   }
 
+  function patchWaterRipples(mesh) {
+    const material = mesh?.material;
+    if (!material || material.userData.uwRipplesPatched) return;
+    material.uniforms.uRippleMap = { value: null };
+    material.uniforms.uHasRipples = { value: 0 };
+    material.uniforms.uRippleExtent = { value: 1 };
+    material.uniforms.uRippleStrength = { value: 1 };
+    material.uniforms.uPlanePoint = { value: new THREE.Vector3() };
+    material.uniforms.uPlaneTangent = { value: new THREE.Vector3(1, 0, 0) };
+    material.uniforms.uPlaneBitangent = { value: new THREE.Vector3(0, 0, 1) };
+    material.fragmentShader = material.fragmentShader
+      .replace(
+        "uniform vec3 waterColor;",
+        `uniform vec3 waterColor;
+				uniform sampler2D uRippleMap;
+				uniform float uHasRipples;
+				uniform float uRippleExtent;
+				uniform float uRippleStrength;
+				uniform vec3 uPlanePoint;
+				uniform vec3 uPlaneTangent;
+				uniform vec3 uPlaneBitangent;`
+      )
+      .replace(
+        "vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );",
+        `vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );
+					if ( uHasRipples > 0.5 ) {
+						vec3 rel = worldPosition.xyz - uPlanePoint;
+						vec2 rippleUv = vec2( dot( rel, uPlaneTangent ), dot( rel, uPlaneBitangent ) ) / max( uRippleExtent, 1e-3 ) + 0.5;
+						if ( rippleUv.x > 0.0 && rippleUv.x < 1.0 && rippleUv.y > 0.0 && rippleUv.y < 1.0 ) {
+							float texel = 1.0 / 256.0;
+							float hL = texture2D( uRippleMap, rippleUv - vec2( texel, 0.0 ) ).r;
+							float hR = texture2D( uRippleMap, rippleUv + vec2( texel, 0.0 ) ).r;
+							float hD = texture2D( uRippleMap, rippleUv - vec2( 0.0, texel ) ).r;
+							float hU = texture2D( uRippleMap, rippleUv + vec2( 0.0, texel ) ).r;
+							vec3 rippleN = normalize( vec3( ( hL - hR ) * uRippleStrength, 0.28, ( hD - hU ) * uRippleStrength ) );
+							surfaceNormal = normalize( surfaceNormal + rippleN );
+						}
+					}
+					if ( !gl_FrontFacing ) surfaceNormal = -surfaceNormal;`
+      );
+    material.userData.uwRipplesPatched = true;
+    material.needsUpdate = true;
+  }
+
+  function syncWaterRipples() {
+    if (!water) return;
+    patchWaterRipples(water);
+    const domain = waterRipples.getDomain(water);
+    const uniforms = water.material.uniforms;
+    const strength = isFlatShape() ? Math.max(0, Number(params.uwDisturbance) || 0) : 0;
+    uniforms.uRippleMap.value = waterRipples.getTexture();
+    uniforms.uHasRipples.value = strength > 0 ? 1 : 0;
+    uniforms.uRippleExtent.value = domain.extent;
+    uniforms.uRippleStrength.value = strength;
+    uniforms.uPlanePoint.value.copy(domain.origin);
+    uniforms.uPlaneTangent.value.copy(domain.tangent);
+    uniforms.uPlaneBitangent.value.copy(domain.bitangent);
+  }
+
+  function patchWaterMirrorFromBelow(mesh) {
+    const original = mesh.onBeforeRender;
+    const mirrorWorldPosition = new THREE.Vector3();
+    const cameraWorldPosition = new THREE.Vector3();
+    const normal = new THREE.Vector3();
+    const view = new THREE.Vector3();
+    const reflectedPosition = new THREE.Vector3();
+    const forward = new THREE.Vector3();
+    const up = new THREE.Vector3();
+    const lookTarget = new THREE.Vector3();
+    const mirrorCamera = new THREE.PerspectiveCamera();
+
+    mesh.onBeforeRender = function (renderer, scene, camera) {
+      mirrorWorldPosition.setFromMatrixPosition(mesh.matrixWorld);
+      cameraWorldPosition.setFromMatrixPosition(camera.matrixWorld);
+      normal.set(0, 0, 1).transformDirection(mesh.matrixWorld).normalize();
+      view.subVectors(mirrorWorldPosition, cameraWorldPosition);
+      if (view.dot(normal) > 0) {
+        const dist = view.dot(normal);
+        reflectedPosition.copy(cameraWorldPosition).addScaledVector(normal, 2 * dist);
+        camera.getWorldDirection(forward);
+        up.copy(camera.up);
+        forward.reflect(normal);
+        up.reflect(normal);
+        mirrorCamera.copy(camera);
+        mirrorCamera.position.copy(reflectedPosition);
+        mirrorCamera.up.copy(up);
+        mirrorCamera.lookAt(lookTarget.copy(reflectedPosition).add(forward));
+        mirrorCamera.updateMatrixWorld(true);
+        original.call(mesh, renderer, scene, mirrorCamera);
+        mesh.material.uniforms.eye.value.copy(cameraWorldPosition);
+        return;
+      }
+      original.call(mesh, renderer, scene, camera);
+    };
+  }
+
   function createWaterMesh(geometry) {
-    return new Water(geometry, {
+    const mesh = new Water(geometry, {
       textureWidth: 512,
       textureHeight: 512,
       waterNormals: loadWaterNormals(),
@@ -169,6 +274,9 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
       side: waterSide(),
       fog: false,
     });
+    patchWaterRipples(mesh);
+    patchWaterMirrorFromBelow(mesh);
+    return mesh;
   }
 
   function sunFromAngles(elevation, azimuth) {
@@ -338,6 +446,8 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
         water = null;
         builtKey = null;
       }
+      underwaterLook.dispose();
+      waterRipples.clear();
       enabled = false;
       params.uwEnabled = false;
     }
@@ -385,6 +495,25 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
       water.material.uniforms.time.value += delta * params.uwWaveSpeed;
       rebuildEnvelope();
     }
+
+    if (water && isFlatShape()) {
+      const strength = Math.max(0, Number(params.uwDisturbance) || 0);
+      waterRipples.step({
+        water,
+        meshes: morphSystem?.getOrganismMeshes?.() ?? [],
+        strength,
+      });
+      syncWaterRipples();
+    }
+
+    underwaterLook.update({
+      delta,
+      water,
+      enabled,
+      flat: isFlatShape(),
+      params,
+      lightDirection: lightDir,
+    });
   }
 
   function onResize() {
@@ -406,6 +535,7 @@ export function createUnderwaterSystem({ sceneSystem, morphSystem }) {
     SHAPE_OPTIONS,
     dispose() {
       setEnabled(false);
+      waterRipples.dispose();
     },
   };
 }

@@ -211,6 +211,13 @@ export const params = {
   uwWaveSpeed: 0.6,
   uwAlpha: 0.72,
   uwLightFollow: false,
+  uwUnderwaterLook: false,
+  uwCaustics: true,
+  uwCausticStrength: 0.85,
+  uwCausticScale: 0.55,
+  uwCausticSpeed: 0.7,
+  uwFogDensity: 0.12,
+  uwDisturbance: 1,
 };
 
 /** Viewer + underwater keys restored before applying a .organism file. */
@@ -292,6 +299,13 @@ const ORGANISM_PARAM_DEFAULT_KEYS = [
   "uwWaveSpeed",
   "uwAlpha",
   "uwLightFollow",
+  "uwUnderwaterLook",
+  "uwCaustics",
+  "uwCausticStrength",
+  "uwCausticScale",
+  "uwCausticSpeed",
+  "uwFogDensity",
+  "uwDisturbance",
 ];
 
 /** Frozen snapshot taken at module load (before any runtime mutation). */

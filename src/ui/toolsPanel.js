@@ -750,6 +750,66 @@ export function createToolsPanel({
   uwFolder
     .addBinding(params, "uwLightFollow", { label: "light follows cam" })
     .on("change", onUwChange);
+  uwFlatBindings.push(
+    uwFolder
+      .addBinding(params, "uwUnderwaterLook", { label: "underwater look" })
+      .on("change", onUwChange)
+  );
+  uwFlatBindings.push(
+    uwFolder
+      .addBinding(params, "uwCaustics", { label: "caustics" })
+      .on("change", onUwChange)
+  );
+  uwFlatBindings.push(
+    uwFolder
+      .addBinding(params, "uwCausticStrength", {
+        label: "caustic strength",
+        min: 0,
+        max: 2,
+        step: 0.05,
+      })
+      .on("change", onUwChange)
+  );
+  uwFlatBindings.push(
+    uwFolder
+      .addBinding(params, "uwCausticScale", {
+        label: "caustic scale",
+        min: 0.05,
+        max: 2,
+        step: 0.01,
+      })
+      .on("change", onUwChange)
+  );
+  uwFlatBindings.push(
+    uwFolder
+      .addBinding(params, "uwCausticSpeed", {
+        label: "caustic speed",
+        min: 0,
+        max: 3,
+        step: 0.05,
+      })
+      .on("change", onUwChange)
+  );
+  uwFlatBindings.push(
+    uwFolder
+      .addBinding(params, "uwFogDensity", {
+        label: "underwater fog",
+        min: 0,
+        max: 0.4,
+        step: 0.005,
+      })
+      .on("change", onUwChange)
+  );
+  uwFlatBindings.push(
+    uwFolder
+      .addBinding(params, "uwDisturbance", {
+        label: "disturbance",
+        min: 0,
+        max: 2,
+        step: 0.05,
+      })
+      .on("change", onUwChange)
+  );
   uwFolder
     .addButton({ title: "Set light from camera (L)" })
     .on("click", () => {

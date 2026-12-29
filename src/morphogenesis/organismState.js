@@ -94,6 +94,13 @@ export const UNDERWATER_KEYS = [
   "uwWaveSpeed",
   "uwAlpha",
   "uwLightFollow",
+  "uwUnderwaterLook",
+  "uwCaustics",
+  "uwCausticStrength",
+  "uwCausticScale",
+  "uwCausticSpeed",
+  "uwFogDensity",
+  "uwDisturbance",
 ];
 
 const DEFAULT_SPECIMEN_LABEL = "specimen: no name";

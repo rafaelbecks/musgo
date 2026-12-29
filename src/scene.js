@@ -149,6 +149,7 @@ export function createSceneSystem({ mount, loading, getFocusMesh } = {}) {
   const exrLoader = new EXRLoader();
   const textureLoader = new THREE.TextureLoader();
   let currentEnvMap = null;
+  let currentEnvEquirect = null;
   let currentEnvPath = null;
   let customEnvObjectUrl = null;
   /** @type {{ format: string, fileName: string, mime: string, data: ArrayBuffer } | null} */
@@ -190,7 +191,10 @@ export function createSceneSystem({ mount, loading, getFocusMesh } = {}) {
 
     if (currentEnvMap) currentEnvMap.dispose();
     currentEnvMap = envMap;
-    texture.dispose();
+    if (currentEnvEquirect && currentEnvEquirect !== texture) {
+      currentEnvEquirect.dispose();
+    }
+    currentEnvEquirect = texture;
   }
 
   function loadEnvironment(path, { silent = false, format = null } = {}) {
@@ -356,6 +360,10 @@ export function createSceneSystem({ mount, loading, getFocusMesh } = {}) {
       currentEnvMap.dispose();
       currentEnvMap = null;
     }
+    if (currentEnvEquirect) {
+      currentEnvEquirect.dispose();
+      currentEnvEquirect = null;
+    }
   }
 
   const postProcessing = createPostProcessing({ renderer, scene, camera, params });
@@ -411,6 +419,7 @@ export function createSceneSystem({ mount, loading, getFocusMesh } = {}) {
     refreshCustomEnvironment,
     clearEnvironment,
     hasCustomEnvironment: () => !!customEnvObjectUrl,
+    getEnvironmentEquirect: () => currentEnvEquirect,
     rebuildGrid,
     rebuildAxes,
     resize,
