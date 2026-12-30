@@ -36,6 +36,8 @@ import { createSculptToolbar } from "./ui/sculptToolbar.js";
 import { createOrganismList } from "./ui/organismList.js";
 import { createOutputWindow } from "./ui/outputWindow.js";
 import { createUnderwaterSystem } from "./underwater/underwaterSystem.js";
+import { createTechnicalDrawing } from "./scene/technicalDrawing.js";
+import { createTechnicalDrawingPanel } from "./ui/technicalDrawingPanel.js";
 import { modulationSystem } from "./modulation/modulationSystem.js";
 import { resolveModParam } from "./modulation/modulationTargets.js";
 import { fetchImportSource, isFetchableSrc } from "./musgoLink.js";
@@ -113,6 +115,25 @@ export async function bootApp({
     sceneSystem,
     morphSystem,
   });
+  const technicalDrawing = createTechnicalDrawing({
+    scene: sceneSystem.scene,
+    camera: sceneSystem.camera,
+    renderer: sceneSystem.renderer,
+    morphSystem,
+    loading,
+  });
+  const technicalDrawingPanel = createTechnicalDrawingPanel({
+    container: document.getElementById("techdraw-scroll"),
+    drawing: technicalDrawing,
+  });
+
+  function setTechnicalDrawing(on) {
+    const next = Boolean(on) && isExperimental();
+    technicalDrawing.setActive(next);
+    technicalDrawingPanel.setVisible(next);
+    sceneSystem.resize();
+    appMenu?.refresh();
+  }
   initPanelResize({
     onResize: () => {
       sceneSystem.resize();
@@ -228,6 +249,7 @@ export async function bootApp({
       about: () => helpModal.open(),
       isShowcase: () => showcaseOn,
       isWireframe: () => params.wireframe,
+      isTechnicalDrawing: () => technicalDrawing.isActive(),
       isGrid: () => params.showGrid,
       isAxes: () => params.showAxes,
       isFps: () => fpsGraph.isVisible(),
@@ -235,6 +257,7 @@ export async function bootApp({
       isExperimental: () => isExperimental(),
       isOutputWindow: () => outputWindow.isOpen(),
       showcase: () => toggleShowcase(),
+      technicalDrawing: () => setTechnicalDrawing(!technicalDrawing.isActive()),
       wireframe: () => {
         params.wireframe = !params.wireframe;
         if (params.wireframe) {
@@ -270,6 +293,7 @@ export async function bootApp({
       morphParams.shape = "torus";
     }
     toolsPanel.applyFeatureFlag?.();
+    if (!isExperimental() && technicalDrawing.isActive()) setTechnicalDrawing(false);
     appMenu.refresh();
     void morphSystem.sync();
   });
@@ -422,7 +446,12 @@ export async function bootApp({
       morphSystem.update(delta);
       underwaterSystem.update(delta);
 
-      sceneSystem.render();
+      if (technicalDrawing.isActive()) {
+        technicalDrawing.update();
+        technicalDrawing.render();
+      } else {
+        sceneSystem.render();
+      }
 
       restoreMorphMod?.();
       restoreViewerMod?.();

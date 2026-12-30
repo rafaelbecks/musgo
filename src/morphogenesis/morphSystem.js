@@ -2839,6 +2839,49 @@ export function createMorphSystem({
     };
   }
 
+  function bakeDrawingGeometry(source) {
+    const geometry = source.geometry.clone();
+    const { params, mix, time } = noiseStateForMesh(source);
+    if (source.geometry.userData.basePosition && source.geometry.userData.baseNormal) {
+      geometry.userData.basePosition = new Float32Array(source.geometry.userData.basePosition);
+      geometry.userData.baseNormal = new Float32Array(source.geometry.userData.baseNormal);
+      geometry.userData.elementVertsPer = source.geometry.userData.elementVertsPer;
+      geometry.userData.elementCount = source.geometry.userData.elementCount;
+      geometry.userData.smoothByPosition = source.geometry.userData.smoothByPosition;
+      geometry.attributes.position.array.set(geometry.userData.basePosition);
+      if (geometry.attributes.normal) {
+        geometry.attributes.normal.array.set(geometry.userData.baseNormal);
+      }
+      applyNoiseDeform(geometry, params, mix, time);
+    }
+    return geometry;
+  }
+
+  /**
+   * Cloned organism meshes with noise baked into vertex positions.
+   * Local-space copies keep the source transform; world-space copies are
+   * flattened for hidden-line projection and SVG export.
+   */
+  function captureDrawingMeshes({ worldSpace = false } = {}) {
+    const list = [];
+    for (const source of organismMeshes()) {
+      if (!source?.isMesh || !source.geometry) continue;
+      source.updateWorldMatrix(true, false);
+      const geometry = bakeDrawingGeometry(source);
+      const baked = new THREE.Mesh(geometry);
+      baked.userData.sourceUuid = source.uuid;
+      baked.userData.geometryUuid = source.geometry.uuid;
+      baked.userData.positionVersion = source.geometry.attributes.position?.version ?? 0;
+      if (worldSpace) {
+        geometry.applyMatrix4(source.matrixWorld);
+      } else {
+        source.matrixWorld.decompose(baked.position, baked.quaternion, baked.scale);
+      }
+      list.push(baked);
+    }
+    return list;
+  }
+
   function bakeExportMesh(source, name) {
     source.updateWorldMatrix(true, false);
     const material = Array.isArray(source.material)
@@ -3092,6 +3135,7 @@ export function createMorphSystem({
     dispose,
     getAnalysisMesh,
     getOrganismMeshes: organismMeshes,
+    captureDrawingMeshes,
     getSculptRevision,
     bumpSculptRevision,
     captureSculptSnapshot,

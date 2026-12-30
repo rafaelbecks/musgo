@@ -41,6 +41,7 @@ MUSGO stands on published research and open-source work. This page lists the alg
 
 - Ken Perlin, [*Improving noise*](https://mrl.cs.nyu.edu/~perlin/noise/) (SIGGRAPH 2002) — the seeded gradient noise behind noise deformation and MSSG drift.
 - [three.js](https://threejs.org/) — renderer, loaders, exporters, and the `Water` addon used by the underwater environment.
+- Garrett Johnson, [three-edge-projection](https://github.com/gkjohnson/three-edge-projection) (MIT) and [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) — hidden-line edge projection used by technical-drawing SVG export.
 - [achrefelouafi/WaterThreeJS](https://github.com/achrefelouafi/WaterThreeJS) (MIT) — procedural underwater caustic pattern and the optional plane-water immersion fog.
 - Evan Wallace, [WebGL Water](https://madebyevan.com/webgl-water/) — reference for underwater caustics, submerged lighting, and the heightfield ripples that follow objects moving through the surface.
 - [three.js sculpt example](https://threejs.org/examples/webgl_sculpt.html) (Sculptor brush model) and [marmelab/sculpt-3D](https://github.com/marmelab/sculpt-3D) — sculpt brushes (MIT).

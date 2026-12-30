@@ -8,7 +8,9 @@
     "three": "https://esm.sh/three@0.185.1",
     "three/addons/": "https://esm.sh/three@0.185.1/addons/",
     "tweakpane": "https://esm.sh/tweakpane@4.0.5",
-    "@0b5vr/tweakpane-plugin-rotation": "https://esm.sh/@0b5vr/tweakpane-plugin-rotation@0.2.0?external=tweakpane"
+    "@0b5vr/tweakpane-plugin-rotation": "https://esm.sh/@0b5vr/tweakpane-plugin-rotation@0.2.0?external=tweakpane",
+    "three-mesh-bvh": "https://esm.sh/three-mesh-bvh@0.10.0?deps=three@0.185.1",
+    "three-edge-projection": "https://esm.sh/gh/gkjohnson/three-edge-projection@v0.0.12/src/index.js?deps=three@0.185.1,three-mesh-bvh@0.10.0"
   }
 }
 </script>
@@ -30,6 +32,10 @@
 <body>
 
 <div id="app" hidden>
+  <aside id="techdraw-panel" hidden>
+    <div id="techdraw-scroll"></div>
+  </aside>
+
   <aside id="outliner" hidden>
     <header class="panel-header panel-header--outliner">
       <h2>Organisms</h2>

@@ -1,6 +1,7 @@
 const LABELS = {
   model: "Cargando modelo",
   environment: "Cargando entorno",
+  drawing: "Generating drawing",
 };
 
 export function createLoading() {
@@ -50,6 +51,10 @@ export function createLoading() {
       if (stack.length === 0) return;
       progress = value;
       render();
+    },
+    setLabel(text) {
+      if (!labelEl || stack.length === 0) return;
+      labelEl.textContent = text || LABELS[stack[stack.length - 1]] || "Loading";
     },
   };
 }

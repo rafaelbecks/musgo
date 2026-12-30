@@ -113,6 +113,14 @@ export function createAppMenu({
           checked: () => actions.isWireframe?.(),
         },
         {
+          id: "technicalDrawing",
+          label: "Technical drawing",
+          type: "checkbox",
+          icon: "easel-outline",
+          visible: () => actions.isExperimental?.(),
+          checked: () => actions.isTechnicalDrawing?.(),
+        },
+        {
           id: "grid",
           label: "Grid",
           type: "checkbox",
@@ -206,10 +214,19 @@ export function createAppMenu({
     btn.setAttribute("aria-disabled", on ? "false" : "true");
   }
 
+  function applyVisible(el, item) {
+    const on = typeof item.visible === "function" ? Boolean(item.visible()) : true;
+    el.hidden = !on;
+  }
+
   function refresh() {
     bar.querySelectorAll("[data-enabled]").forEach((el) => {
       const item = actionItems.get(el.dataset.action);
       if (item?.enabled) applyEnabled(el, item);
+    });
+    bar.querySelectorAll("[data-visible]").forEach((el) => {
+      const item = actionItems.get(el.dataset.action);
+      if (item) applyVisible(el, item);
     });
     for (const root of menuRoots.values()) refreshCheckboxes(root);
   }
@@ -268,6 +285,10 @@ export function createAppMenu({
     if (typeof item.enabled === "function") {
       btn.dataset.enabled = "1";
       applyEnabled(btn, item);
+    }
+    if (typeof item.visible === "function") {
+      btn.dataset.visible = "1";
+      applyVisible(btn, item);
     }
     const iconHtml = item.icon
       ? menuIcon(item.icon)

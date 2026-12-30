@@ -35,6 +35,7 @@ The app is deployed at **[musgo.luminode.studio](https://musgo.luminode.studio/)
 - LFO modulation and MIDI CC mapping for almost every parameter
 - Save and open `.organism` files; export GLB, OBJ, STL, or JSON
 - Example specimens and a photogrammetry model collection
+- Technical drawing (experimental): hidden-line view with draw-through edges and SVG export
 - Output window for a second screen, and a showcase mode
 - Meta Quest VR via WebXR (experimental; see [docs/vr-meta-quest.md](docs/vr-meta-quest.md))
 

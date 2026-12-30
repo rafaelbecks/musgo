@@ -24,6 +24,7 @@
   --accent-dim: #3d5a6e;
   --tools-width: 520px;
   --outliner-width: 220px;
+  --techdraw-width: 280px;
   --header-h: 44px;
   --cursor: url("./assets/cursor.svg") 4 4, auto;
 }
@@ -79,6 +80,62 @@ textarea,
 
 #app.has-outliner {
   grid-template-columns: var(--outliner-width) minmax(0, 1fr) var(--tools-width);
+}
+
+#app.has-techdraw {
+  grid-template-columns: var(--techdraw-width) minmax(0, 1fr) var(--tools-width);
+}
+
+#app.has-techdraw.has-outliner {
+  grid-template-columns: var(--techdraw-width) var(--outliner-width) minmax(0, 1fr) var(--tools-width);
+}
+
+#techdraw-panel {
+  display: none;
+  grid-row: 1;
+  grid-column: 1;
+  flex-direction: column;
+  background: var(--panel);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+#app.has-techdraw #techdraw-panel {
+  display: flex;
+}
+
+#app.has-techdraw #viewer-panel {
+  grid-column: 2;
+}
+
+#app.has-techdraw #tools-panel {
+  grid-column: 3;
+}
+
+#app.has-techdraw.has-outliner #outliner {
+  grid-column: 2;
+}
+
+#app.has-techdraw.has-outliner #viewer-panel {
+  grid-column: 3;
+}
+
+#app.has-techdraw.has-outliner #tools-panel {
+  grid-column: 4;
+}
+
+#techdraw-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 0 16px;
+}
+
+#techdraw-scroll .tp-dfwv {
+  width: 100% !important;
+  max-width: 100%;
 }
 
 #outliner {
@@ -1055,6 +1112,7 @@ textarea,
 
 /* Showcase: chrome off, rendered scene fills the window. Ctrl+I toggles it. */
 body.is-showcase #outliner,
+body.is-showcase #techdraw-panel,
 body.is-showcase #tools-panel,
 body.is-showcase .panel-header,
 body.is-showcase .app-menu,
@@ -1085,6 +1143,7 @@ body.is-showcase #app:not([hidden]) #viewer-panel {
 
 /* Program output: only the three.js viewer. */
 body.is-output #outliner,
+body.is-output #techdraw-panel,
 body.is-output #tools-panel,
 body.is-output .panel-header,
 body.is-output .app-menu,
