@@ -5,7 +5,7 @@ import {
   outlineCentroid,
   sampleLeafOutline,
 } from "./leafOutline.js";
-import { buildParametricMesh } from "../parametricMesh.js";
+import { buildParametricMesh, updateParametricMesh } from "../parametricMesh.js";
 
 /**
  * Shallow cone / V-fold depth along the central spine.
@@ -46,26 +46,45 @@ export function leafSurfacePoint(u, v, params = {}) {
  * Build a centered 3D leaf sheet: almond outline + nuanced cone fold.
  * Still based on the 2D outline; fold is a Z displacement toward the edges.
  */
-export function generateLeafGeometry(params = {}) {
+function leafMeshSpec(params = {}) {
   const p = { ...DEFAULT_LEAF_OUTLINE, ...params };
   const resolution = Math.max(8, Math.floor(p.resolution));
-  const vSeg = resolution;
-  const uSeg = Math.max(8, Math.floor(resolution * 0.5));
+  return {
+    params: p,
+    resolution,
+    spec: {
+      uSegments: Math.max(8, Math.floor(resolution * 0.5)),
+      vSegments: resolution,
+      uMin: -1,
+      uMax: 1,
+      vMin: 0,
+      vMax: 1,
+      evaluate: (u, v) => leafSurfacePoint(u, v, p),
+    },
+  };
+}
 
-  const geometry = buildParametricMesh({
-    uSegments: uSeg,
-    vSegments: vSeg,
-    uMin: -1,
-    uMax: 1,
-    vMin: 0,
-    vMax: 1,
-    evaluate: (u, v) => leafSurfacePoint(u, v, p),
-  });
-
-  const outline = sampleLeafOutline(p);
+function centerLeafGeometry(geometry, params) {
+  const outline = sampleLeafOutline(params);
   const centroid = outlineCentroid(outline);
   geometry.translate(-centroid.x, -centroid.y, 0);
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
+  geometry.userData.leafResolution = Math.max(8, Math.floor(params.resolution));
+}
+
+export function generateLeafGeometry(params = {}) {
+  const { params: p, spec } = leafMeshSpec(params);
+  const geometry = buildParametricMesh(spec);
+  centerLeafGeometry(geometry, p);
   return geometry;
+}
+
+/** Rewrite leaf positions in place when resolution is unchanged. */
+export function updateLeafGeometry(geometry, params = {}) {
+  const { params: p, resolution, spec } = leafMeshSpec(params);
+  if (!geometry || geometry.userData.leafResolution !== resolution) return false;
+  if (!updateParametricMesh(geometry, spec)) return false;
+  centerLeafGeometry(geometry, p);
+  return true;
 }

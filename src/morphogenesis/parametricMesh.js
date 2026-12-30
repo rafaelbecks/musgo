@@ -1,9 +1,6 @@
 import * as THREE from "three";
 
-/**
- * Build an indexed parametric mesh with UV.u as the ring parameter.
- */
-export function buildParametricMesh({
+function evaluateParametricGrid({
   evaluate,
   uSegments,
   vSegments,
@@ -15,9 +12,10 @@ export function buildParametricMesh({
 }) {
   const uCount = uSegments + 1;
   const vCount = vSegments + 1;
-  const positions = [];
-  const uvs = [];
-  const valid = [];
+  const vertCount = uCount * vCount;
+  const positions = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const valid = new Uint8Array(vertCount);
 
   for (let j = 0; j < vCount; j++) {
     const v = vMin + (j / vSegments) * (vMax - vMin);
@@ -25,13 +23,16 @@ export function buildParametricMesh({
       const u = uMin + (i / uSegments) * (uMax - uMin);
       const point = evaluate(u, v);
       const skip = !point || shouldSkipVertex(u, v, point);
-      valid.push(!skip);
-      if (skip) {
-        positions.push(0, 0, 0);
-      } else {
-        positions.push(point.x, point.y, point.z);
+      const index = j * uCount + i;
+      valid[index] = skip ? 0 : 1;
+      const i3 = index * 3;
+      if (!skip) {
+        positions[i3] = point.x;
+        positions[i3 + 1] = point.y;
+        positions[i3 + 2] = point.z;
       }
-      uvs.push(i / uSegments, j / vSegments);
+      uvs[index * 2] = i / uSegments;
+      uvs[index * 2 + 1] = j / vSegments;
     }
   }
 
@@ -47,11 +48,58 @@ export function buildParametricMesh({
     }
   }
 
+  return { positions, uvs, indices, valid, uSegments, vSegments };
+}
+
+function stampParametric(geometry, grid) {
+  geometry.userData.parametricUSegments = grid.uSegments;
+  geometry.userData.parametricVSegments = grid.vSegments;
+  geometry.userData.parametricValid = grid.valid;
+  return geometry;
+}
+
+/**
+ * Build an indexed parametric mesh with UV.u as the ring parameter.
+ */
+export function buildParametricMesh(spec) {
+  const grid = evaluateParametricGrid(spec);
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
+  geometry.setAttribute("position", new THREE.BufferAttribute(grid.positions, 3));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(grid.uvs, 2));
+  geometry.setIndex(grid.indices);
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
-  return geometry;
+  return stampParametric(geometry, grid);
+}
+
+/**
+ * Rewrite an existing parametric mesh when the grid and skip pattern still match.
+ * Returns false when topology changed and the caller should rebuild.
+ */
+export function updateParametricMesh(geometry, spec) {
+  if (!geometry?.attributes?.position) return false;
+  const grid = evaluateParametricGrid(spec);
+  const sameVerts = grid.positions.length === geometry.attributes.position.array.length;
+  const prevValid = geometry.userData.parametricValid;
+  const sameValid =
+    prevValid &&
+    prevValid.length === grid.valid.length &&
+    prevValid.every((value, i) => value === grid.valid[i]);
+  const prevIndex = geometry.index;
+  const sameIndex =
+    Boolean(prevIndex) &&
+    prevIndex.count === grid.indices.length &&
+    (sameValid || grid.indices.every((value, i) => value === prevIndex.array[i]));
+  if (!sameVerts || !sameIndex) return false;
+
+  geometry.attributes.position.array.set(grid.positions);
+  geometry.attributes.position.needsUpdate = true;
+  if (geometry.attributes.uv) {
+    geometry.attributes.uv.array.set(grid.uvs);
+    geometry.attributes.uv.needsUpdate = true;
+  }
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  geometry.computeBoundingBox();
+  return Boolean(stampParametric(geometry, grid));
 }

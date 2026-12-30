@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-function createPerm(seed = 0) {
+export function createPerm(seed = 0) {
   const perm = new Uint8Array(512);
   const src = new Uint8Array(256);
   for (let i = 0; i < 256; i++) src[i] = i;

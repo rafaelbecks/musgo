@@ -1,5 +1,10 @@
 import { simulateDla, DLA_SEED_MODES, DLA_LAUNCH_MODES, DLA_CONNECTIVITY } from "./simulate.js";
-import { particlesToGeometry, DLA_ELEMENT_SHAPES, DLA_ELEMENT_SHAPE_LABELS } from "./geometry.js";
+import {
+  particlesToGeometry,
+  updateParticlesGeometry,
+  DLA_ELEMENT_SHAPES,
+  DLA_ELEMENT_SHAPE_LABELS,
+} from "./geometry.js";
 import {
   DLA_SEED_MODE_LABELS,
   DLA_LAUNCH_MODE_LABELS,
@@ -69,7 +74,7 @@ export function createDlaGeometry(extent, params) {
 
   const targetSize = Math.max(0.1, extent * (params.envelopeRadius ?? 1));
 
-  return particlesToGeometry(simCache.particles, {
+  const geometry = particlesToGeometry(simCache.particles, {
     gridSize: simCache.gridSize,
     particleRadius: params.dlaParticleRadius ?? 0.85,
     meshDetail: params.dlaMeshDetail ?? 1,
@@ -78,4 +83,26 @@ export function createDlaGeometry(extent, params) {
     orientSeed: params.dlaSeed ?? 42,
     targetSize,
   });
+  geometry.userData.dlaSimKey = key;
+  return geometry;
+}
+
+/** Rewrite DLA mesh in place when the cached simulation and element topology still match. */
+export function updateDlaGeometry(geometry, extent, params) {
+  if (!geometry) return false;
+  const key = simulationKey(params);
+  if (simCache.key !== key || !simCache.particles) return false;
+  if (geometry.userData.dlaSimKey !== key) return false;
+  const targetSize = Math.max(0.1, extent * (params.envelopeRadius ?? 1));
+  const ok = updateParticlesGeometry(geometry, simCache.particles, {
+    gridSize: simCache.gridSize,
+    particleRadius: params.dlaParticleRadius ?? 0.85,
+    meshDetail: params.dlaMeshDetail ?? 1,
+    elementShape: params.dlaElementShape ?? "sphere",
+    orientRandom: params.dlaOrientRandom ?? 1,
+    orientSeed: params.dlaSeed ?? 42,
+    targetSize,
+  });
+  if (ok) geometry.userData.dlaSimKey = key;
+  return ok;
 }

@@ -1,4 +1,4 @@
-import { buildParametricMesh } from "./parametricMesh.js";
+import { buildParametricMesh, updateParametricMesh } from "./parametricMesh.js";
 
 /**
  * Johan Gielis superformula in polar form.
@@ -74,7 +74,7 @@ function readSet(params, index) {
  * y = r1(θ) sin θ · r2(φ) cos φ
  * z = r2(φ) sin φ
  */
-export function createGielisGeometry(extent, params) {
+function gielisMeshSpec(extent, params) {
   const scale = gielisScale(extent, params);
   const set1 = readSet(params, 1);
   const set2 = readSet(params, 2);
@@ -93,7 +93,7 @@ export function createGielisGeometry(extent, params) {
     phiMax = Math.PI / 2;
   }
 
-  return buildParametricMesh({
+  const spec = {
     uSegments: uSeg,
     vSegments: vSeg,
     uMin: 0,
@@ -115,5 +115,32 @@ export function createGielisGeometry(extent, params) {
       return { x, y, z };
     },
     shouldSkipVertex: (_u, _v, p) => !p,
-  });
+  };
+  return { spec, uSeg, vSeg };
+}
+
+function stampGielisGeometry(geometry, uSeg, vSeg) {
+  geometry.userData.gielisUSegments = uSeg;
+  geometry.userData.gielisVSegments = vSeg;
+  return geometry;
+}
+
+export function createGielisGeometry(extent, params) {
+  const built = gielisMeshSpec(extent, params);
+  return stampGielisGeometry(buildParametricMesh(built.spec), built.uSeg, built.vSeg);
+}
+
+/** Rewrite Gielis positions in place when the segment grid and skip pattern still match. */
+export function updateGielisGeometry(geometry, extent, params) {
+  if (!geometry) return false;
+  const built = gielisMeshSpec(extent, params);
+  if (
+    geometry.userData.gielisUSegments !== built.uSeg ||
+    geometry.userData.gielisVSegments !== built.vSeg
+  ) {
+    return false;
+  }
+  if (!updateParametricMesh(geometry, built.spec)) return false;
+  stampGielisGeometry(geometry, built.uSeg, built.vSeg);
+  return true;
 }

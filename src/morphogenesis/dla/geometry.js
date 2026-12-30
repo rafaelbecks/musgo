@@ -38,7 +38,16 @@ export function createElementPrototype(shape, radius, detail) {
  * @param {{x:number,y:number,z:number}[]} particles  grid coords
  * @param {object} opts
  */
-export function particlesToGeometry(particles, opts) {
+function stampDlaGeometry(geometry, { shape, detail, count, vertsPer }) {
+  geometry.userData.elementVertsPer = vertsPer;
+  geometry.userData.elementCount = count;
+  geometry.userData.dlaElementShape = shape;
+  geometry.userData.dlaMeshDetail = detail;
+  geometry.userData.dlaParticleCount = count;
+  return geometry;
+}
+
+function writeParticleMesh(particles, opts, geometry = null) {
   const radius = Math.max(0.2, opts.particleRadius ?? 0.85) * 0.5;
   const detail = Math.max(0, Math.min(2, Math.round(opts.meshDetail ?? 1)));
   const targetSize = Math.max(0.1, opts.targetSize ?? 1);
@@ -49,8 +58,14 @@ export function particlesToGeometry(particles, opts) {
   const rng = createRng((opts.orientSeed ?? 42) + 7919);
 
   if (!particles.length) {
+    if (geometry) return false;
     const empty = createElementPrototype(shape, 0.05, 0);
-    return fitGeometryToSize(empty, targetSize);
+    return stampDlaGeometry(fitGeometryToSize(empty, targetSize), {
+      shape,
+      detail: 0,
+      count: 0,
+      vertsPer: 0,
+    });
   }
 
   const proto = createElementPrototype(shape, radius, detail);
@@ -69,10 +84,22 @@ export function particlesToGeometry(particles, opts) {
   const vertsPer = protoPos.count;
   const idxPer = protoIdx.count;
   const count = particles.length;
+  const vertCount = count * vertsPer;
 
-  const positions = new Float32Array(count * vertsPer * 3);
-  const normals = new Float32Array(count * vertsPer * 3);
-  const indices = new Uint32Array(count * idxPer);
+  if (
+    geometry &&
+    (geometry.userData.dlaElementShape !== shape ||
+      geometry.userData.dlaMeshDetail !== detail ||
+      geometry.userData.dlaParticleCount !== count ||
+      geometry.attributes.position?.count !== vertCount)
+  ) {
+    proto.dispose();
+    return false;
+  }
+
+  const positions = geometry?.attributes.position?.array ?? new Float32Array(vertCount * 3);
+  const normals = geometry?.attributes.normal?.array ?? new Float32Array(vertCount * 3);
+  const indices = geometry?.index?.array ?? new Uint32Array(count * idxPer);
 
   const _v = new THREE.Vector3();
   const _n = new THREE.Vector3();
@@ -124,14 +151,27 @@ export function particlesToGeometry(particles, opts) {
 
   proto.dispose();
 
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
-  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  let target = geometry;
+  if (target) {
+    target.attributes.position.needsUpdate = true;
+    if (target.attributes.normal) target.attributes.normal.needsUpdate = true;
+    else target.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+  } else {
+    target = new THREE.BufferGeometry();
+    target.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    target.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+    target.setIndex(new THREE.BufferAttribute(indices, 1));
+  }
 
-  // Element layout for per-particle noise (valid after fit — verts stay grouped).
-  geometry.userData.elementVertsPer = vertsPer;
-  geometry.userData.elementCount = count;
+  stampDlaGeometry(target, { shape, detail, count, vertsPer });
+  return fitGeometryToSize(target, targetSize);
+}
 
-  return fitGeometryToSize(geometry, targetSize);
+export function particlesToGeometry(particles, opts) {
+  return writeParticleMesh(particles, opts);
+}
+
+/** Rewrite DLA element positions when particle count, shape, and detail still match. */
+export function updateParticlesGeometry(geometry, particles, opts) {
+  return writeParticleMesh(particles, opts, geometry) !== false;
 }

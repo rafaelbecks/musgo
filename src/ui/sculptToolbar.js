@@ -221,7 +221,9 @@ export function createSculptToolbar({
     pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointerNdc, camera);
-    const hits = raycaster.intersectObject(mesh, false);
+    const hits = morphSystem.withCpuPickGeometry
+      ? morphSystem.withCpuPickGeometry(() => raycaster.intersectObject(mesh, false))
+      : raycaster.intersectObject(mesh, false);
     if (!hits.length) {
       setBrushVisible(false);
       return null;

@@ -27,13 +27,19 @@ import {
 import { setOrganismSceneHooks, syncOrganismDirty } from "./organismState.js";
 import { modulationSystem } from "../modulation/modulationSystem.js";
 import { resolveModParam } from "../modulation/modulationTargets.js";
-import { createMorphGeometry, getMorphSide } from "./morphGeometries.js";
+import { createMorphGeometry, getMorphSide, updateMorphGeometry } from "./morphGeometries.js";
 import {
   applyNoiseDeform,
   captureBaseGeometry,
+  restoreBaseGeometry,
   refreshGeometryNormals,
   computePositionSharedNormals,
 } from "./noiseDeform.js";
+import {
+  attachNoiseDeformToMaterial,
+  ensureNoiseCenters,
+  syncNoiseDeformMaterial,
+} from "./noiseShader.js";
 import {
   tickLenia,
   freezeLenia,
@@ -214,6 +220,55 @@ function geometryConfigKey() {
       sceneState.instances.map((inst) => `${inst.id}:${inst.position.join(",")}`).join(";");
   }
   return key;
+}
+
+const LIVE_DEFORM_KEYS = {
+  baschetLeaf: new Set([
+    "extent",
+    "envelopeRadius",
+    "leafRadius",
+    "leafWidthScale",
+    "leafHeightScale",
+    "leafExponent",
+    "leafAsymmetry",
+    "leafTopPinch",
+    "leafBottomPinch",
+    "leafSkew",
+    "leafFoldDepth",
+    "leafFoldPower",
+    "leafBulge",
+  ]),
+  gielis: new Set([
+    "extent",
+    "envelopeRadius",
+    "gielisA1",
+    "gielisB1",
+    "gielisM1",
+    "gielisN11",
+    "gielisN12",
+    "gielisN13",
+    "gielisFamily1",
+    "gielisA2",
+    "gielisB2",
+    "gielisM2",
+    "gielisN21",
+    "gielisN22",
+    "gielisN23",
+    "gielisFamily2",
+    "gielisPhiMode",
+  ]),
+  dla: new Set(["extent", "envelopeRadius", "dlaOrientRandom", "dlaParticleRadius"]),
+};
+
+function isLiveDeformKey(shape, key) {
+  return Boolean(LIVE_DEFORM_KEYS[shape]?.has(key));
+}
+
+function geometryTopologyKey(params = morphParams) {
+  const merged = params === morphParams ? morphParams : { ...DEFAULT_MORPH_PARAMS, ...params };
+  return GEOMETRY_PARAM_KEYS.filter((k) => !isLiveDeformKey(merged.shape, k))
+    .map((k) => serializeGeometryParam(merged[k]))
+    .join("|");
 }
 
 function downloadBlob(blob, filename) {
@@ -474,6 +529,7 @@ export function createMorphSystem({
   const outputSurface =
     typeof document !== "undefined" && document.body.classList.contains("is-output");
   let builtKey = null;
+  let builtTopologyKey = null;
   let liveRemeshedThisFrame = false;
   let noiseMix = 0;
   let elapsed = 0;
@@ -821,6 +877,7 @@ export function createMorphSystem({
     }
 
     material.needsUpdate = true;
+    attachNoiseDeformToMaterial(material);
   }
 
   function createMaterial() {
@@ -833,6 +890,36 @@ export function createMorphSystem({
     });
   }
 
+  function prepareBaseGeometry(geometry) {
+    captureBaseGeometry(geometry);
+    ensureNoiseCenters(geometry);
+  }
+
+  function syncGpuNoise(target, params, mix, time) {
+    if (!target?.geometry) return;
+    // Host-normal tubes need CPU deform so rebuilt normals keep studio lighting.
+    if (target.geometry.attributes.hostNormal) {
+      bakeCpuNoise(target, params, mix, time);
+      return;
+    }
+    if (target.geometry.userData.cpuNoiseApplied) restoreBaseGeometry(target.geometry);
+    syncNoiseDeformMaterial(target.material, target.geometry, params, mix, time);
+  }
+
+  function bakeCpuNoise(target, params, mix, time) {
+    if (!target?.geometry) return;
+    if (!target.geometry.userData.basePosition) prepareBaseGeometry(target.geometry);
+    applyNoiseDeform(target.geometry, params, mix, time);
+    syncNoiseDeformMaterial(target.material, target.geometry, params, mix, time);
+  }
+
+  function applyLiveDeform(target, params) {
+    if (!target?.geometry) return false;
+    if (!updateMorphGeometry(target.geometry, params.shape, params.extent, params)) return false;
+    prepareBaseGeometry(target.geometry);
+    return true;
+  }
+
   function assignGeometry(geometry, modelMaterials = null) {
     ensureGeometryUVs(geometry);
     const useModelMaterials =
@@ -843,16 +930,17 @@ export function createMorphSystem({
     activeModelUsesMultiMaterial = useModelMaterials && modelMaterials.length > 1;
 
     if (mesh) {
-      disposeMeshMaterials(mesh);
       mesh.geometry.userData.ribsHost?.dispose?.();
       mesh.geometry.dispose();
       mesh.geometry = geometry;
       if (useModelMaterials) {
+        disposeMeshMaterials(mesh);
         mesh.material =
           modelMaterials.length === 1
             ? modelMaterials[0].clone()
             : modelMaterials.map((mat) => mat.clone());
-      } else {
+      } else if (!mesh.material || Array.isArray(mesh.material)) {
+        disposeMeshMaterials(mesh);
         mesh.material = createMaterial();
       }
       applyMaterialState(mesh.material);
@@ -869,8 +957,8 @@ export function createMorphSystem({
       scene.add(mesh);
     }
 
-    captureBaseGeometry(mesh.geometry);
-    applyNoiseDeform(mesh.geometry, morphParams, noiseMix, elapsed);
+    prepareBaseGeometry(mesh.geometry);
+    syncGpuNoise(mesh, morphParams, noiseMix, elapsed);
     syncMssgSkeleton();
     syncRibsHelpers();
     updateTransform();
@@ -888,8 +976,8 @@ export function createMorphSystem({
     mesh.geometry.userData.ribsHost?.dispose?.();
     mesh.geometry.dispose();
     mesh.geometry = geometry;
-    captureBaseGeometry(geometry);
-    applyNoiseDeform(geometry, morphParams, noiseMix, morphParams.animateNoise ? elapsed : 0);
+    prepareBaseGeometry(geometry);
+    syncGpuNoise(mesh, morphParams, noiseMix, morphParams.animateNoise ? elapsed : 0);
     syncMssgSkeleton();
     syncRibsHelpers();
     updateTransform();
@@ -1282,6 +1370,18 @@ export function createMorphSystem({
   async function rebuildGeometry(force = false) {
     const key = geometryConfigKey();
     if (!force && mesh && builtKey === key) return;
+    const topologyKey = geometryTopologyKey();
+    if (
+      !force &&
+      mesh &&
+      morphParams.shape !== "model" &&
+      builtTopologyKey === topologyKey &&
+      applyLiveDeform(mesh, morphParams)
+    ) {
+      builtKey = key;
+      syncGpuNoise(mesh, morphParams, noiseMix, morphParams.animateNoise ? elapsed : 0);
+      return;
+    }
 
     if (morphParams.shape === "model") {
       const id = ++loadId;
@@ -1295,6 +1395,7 @@ export function createMorphSystem({
         assignGeometry(geometry, materials);
         reconcileModelTextureAndWireframe();
         builtKey = key;
+        builtTopologyKey = geometryTopologyKey();
       } catch (err) {
         if (id !== loadId) return;
         activeModelTextureSlots = null;
@@ -1319,6 +1420,7 @@ export function createMorphSystem({
     const geometry = createMorphGeometry(morphParams.shape, morphParams.extent, morphParams);
     assignGeometry(geometry);
     builtKey = key;
+    builtTopologyKey = geometryTopologyKey();
   }
 
   function sceneLive() {
@@ -1567,23 +1669,32 @@ export function createMorphSystem({
   function presentSideMesh(obj, inst, delta) {
     const params = displayedParams(inst);
     const key = instanceGeometryKey(params);
+    const topologyKey = geometryTopologyKey(params);
     const flowingMssg =
       params.shape === "mssg" && (params.mssgFlow ?? 0) > 0 && !params.mssgStill;
     if (obj.userData.key !== key || !obj.geometry || flowingMssg) {
-      const previous = obj.geometry;
-      const geometry = geometryForParams(params, inst);
-      ensureGeometryUVs(geometry);
-      captureBaseGeometry(geometry);
-      obj.geometry = geometry;
-      if (previous && previous !== geometry) previous.dispose();
+      const liveOnly =
+        obj.geometry &&
+        obj.userData.topologyKey === topologyKey &&
+        !flowingMssg &&
+        applyLiveDeform(obj, params);
+      if (!liveOnly) {
+        const previous = obj.geometry;
+        const geometry = geometryForParams(params, inst);
+        ensureGeometryUVs(geometry);
+        prepareBaseGeometry(geometry);
+        obj.geometry = geometry;
+        if (previous && previous !== geometry) previous.dispose();
+        obj.userData.noiseMix = params.noiseEnabled ? 1 : 0;
+        if (!obj.material) {
+          const cached = params.shape === "model" ? modelAssetCache.get(params.modelFile || "") : null;
+          obj.material = cached?.materials?.length
+            ? cached.materials.map((mat) => mat.clone())
+            : new THREE.MeshPhysicalMaterial();
+        }
+      }
       obj.userData.key = key;
-      obj.userData.noiseMix = params.noiseEnabled ? 1 : 0;
-      const cached = params.shape === "model" ? modelAssetCache.get(params.modelFile || "") : null;
-      const materials = cached?.materials?.length
-        ? cached.materials.map((mat) => mat.clone())
-        : new THREE.MeshPhysicalMaterial();
-      disposeMaterialTree(obj.material);
-      obj.material = materials;
+      obj.userData.topologyKey = topologyKey;
     }
     const target = params.noiseEnabled ? 1 : 0;
     obj.userData.noiseMix = THREE.MathUtils.damp(
@@ -1592,14 +1703,13 @@ export function createMorphSystem({
       params.noiseMorphSpeed ?? 1,
       delta
     );
-    if (!obj.geometry.userData.basePosition) captureBaseGeometry(obj.geometry);
+    if (!obj.geometry.userData.basePosition) prepareBaseGeometry(obj.geometry);
     const time = params.animateNoise ? elapsed : 0;
-    applyNoiseDeform(obj.geometry, params, obj.userData.noiseMix, time);
-    // deformRibCompanions(obj, params, obj.userData.noiseMix, time);
     const entry = textureEntryFor(inst);
     const modelSlots =
       params.shape === "model" ? modelAssetCache.get(params.modelFile || "")?.textureSlots : null;
     applyMaterialState(obj.material, params, entry?.texture || null, modelSlots || null);
+    syncGpuNoise(obj, params, obj.userData.noiseMix, time);
     obj.rotation.set(params.rotationX || 0, params.rotationY || 0, params.rotationZ || 0);
   }
 
@@ -1723,17 +1833,11 @@ export function createMorphSystem({
       const merged = displayedParams(inst);
       const key = instanceGeometryKey(merged);
       let obj = sideMeshes.get(inst.id);
-      if (!obj || obj.userData.key !== key) {
-        if (obj) {
-          scene.remove(obj);
-          disposeRibsHostOn(obj);
-          obj.geometry?.dispose();
-          disposeMaterialTree(obj.material);
-        }
+      const topologyKey = geometryTopologyKey(merged);
+      if (!obj) {
         const geometry = geometryForParams(merged, inst);
         ensureGeometryUVs(geometry);
-        captureBaseGeometry(geometry);
-        applyNoiseDeform(geometry, merged, merged.noiseEnabled ? 1 : 0, 0);
+        prepareBaseGeometry(geometry);
         const cached = merged.shape === "model" ? modelAssetCache.get(merged.modelFile || "") : null;
         const materials = cached?.materials?.length
           ? cached.materials.map((mat) => mat.clone())
@@ -1741,9 +1845,22 @@ export function createMorphSystem({
         obj = new THREE.Mesh(geometry, materials);
         obj.userData.instanceId = inst.id;
         obj.userData.key = key;
+        obj.userData.topologyKey = topologyKey;
         obj.userData.musgoOrganism = true;
         scene.add(obj);
         sideMeshes.set(inst.id, obj);
+      } else if (obj.userData.key !== key) {
+        const liveOnly =
+          obj.userData.topologyKey === topologyKey && applyLiveDeform(obj, merged);
+        if (!liveOnly) {
+          const geometry = geometryForParams(merged, inst);
+          ensureGeometryUVs(geometry);
+          prepareBaseGeometry(geometry);
+          obj.geometry?.dispose();
+          obj.geometry = geometry;
+        }
+        obj.userData.key = key;
+        obj.userData.topologyKey = topologyKey;
       }
       const entry = textureEntryFor(inst);
       const modelSlots =
@@ -2086,6 +2203,7 @@ export function createMorphSystem({
       adoptInstanceModulation(inst);
       await adoptInstanceTexture(inst);
       builtKey = null;
+      builtTopologyKey = null;
       await rebuildGeometry(true);
       if (mesh && inst.position) {
         mesh.position.set(inst.position[0], inst.position[1], inst.position[2]);
@@ -2189,6 +2307,37 @@ export function createMorphSystem({
     return hits[0].distance <= organismHit.distance;
   }
 
+  function withCpuPickGeometry(fn) {
+    bakeCpuNoise(mesh, morphParams, noiseMix, morphParams.animateNoise ? elapsed : 0);
+    for (const [id, obj] of sideMeshes) {
+      const inst = instanceById(id);
+      if (!inst) continue;
+      const params = displayedParams(inst);
+      bakeCpuNoise(
+        obj,
+        params,
+        obj.userData.noiseMix ?? (params.noiseEnabled ? 1 : 0),
+        params.animateNoise ? elapsed : 0
+      );
+    }
+    try {
+      return fn();
+    } finally {
+      syncGpuNoise(mesh, morphParams, noiseMix, morphParams.animateNoise ? elapsed : 0);
+      for (const [id, obj] of sideMeshes) {
+        const inst = instanceById(id);
+        if (!inst) continue;
+        const params = displayedParams(inst);
+        syncGpuNoise(
+          obj,
+          params,
+          obj.userData.noiseMix ?? (params.noiseEnabled ? 1 : 0),
+          params.animateNoise ? elapsed : 0
+        );
+      }
+    }
+  }
+
   function pickAt(event) {
     if (!sceneLive() || !camera || !domElement || !mesh) return null;
     const rect = domElement.getBoundingClientRect();
@@ -2196,7 +2345,9 @@ export function createMorphSystem({
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(organismMeshes(), true)[0] || null;
+    const hit = withCpuPickGeometry(
+      () => raycaster.intersectObjects(organismMeshes(), true)[0] || null
+    );
     if (gizmoBlocks(hit)) return { type: "gizmo" };
     if (!hit) return null;
     if (usingCompose()) {
@@ -2246,7 +2397,9 @@ export function createMorphSystem({
     const targets = [];
     if (ribsHostMesh) targets.push(ribsHostMesh);
     targets.push(mesh);
-    const hit = raycaster.intersectObjects(targets, true).find((item) => hitBelongsToActiveMesh(item.object));
+    const hit = withCpuPickGeometry(() =>
+      raycaster.intersectObjects(targets, true).find((item) => hitBelongsToActiveMesh(item.object))
+    );
     if (!hit) return false;
     const local = mesh.worldToLocal(hit.point.clone());
     const host = mesh.geometry?.userData?.ribsHost;
@@ -2354,6 +2507,7 @@ export function createMorphSystem({
     disposeMeshMaterials(mesh);
     mesh = null;
     builtKey = null;
+    builtTopologyKey = null;
   }
 
   function dispose() {
@@ -2383,8 +2537,9 @@ export function createMorphSystem({
     mesh.visible = true;
     applyMaterialState(mesh.material);
     noiseMix = morphParams.noiseEnabled ? 1 : 0;
-    applyNoiseDeform(
-      mesh.geometry,
+    if (!mesh.geometry.userData.basePosition) prepareBaseGeometry(mesh.geometry);
+    syncGpuNoise(
+      mesh,
       morphParams,
       noiseMix,
       morphParams.animateNoise ? elapsed : 0
@@ -2401,7 +2556,8 @@ export function createMorphSystem({
       void rebuildGeometry();
     } else {
       const key = geometryConfigKey();
-      if (!mesh || builtKey !== key) {
+      const topologyKey = geometryTopologyKey();
+      if (!mesh || builtTopologyKey !== topologyKey) {
         if (morphParams.shape === "ribs") {
           const active = instanceById(loadedInstanceId);
           setRibsBuildContext({
@@ -2421,6 +2577,20 @@ export function createMorphSystem({
           assignGeometry(geometry);
         }
         builtKey = key;
+        builtTopologyKey = topologyKey;
+      } else if (builtKey !== key) {
+        if (applyLiveDeform(mesh, morphParams)) {
+          builtKey = key;
+        } else {
+          const geometry = createMorphGeometry(
+            morphParams.shape,
+            morphParams.extent,
+            morphParams
+          );
+          assignGeometry(geometry);
+          builtKey = key;
+          builtTopologyKey = topologyKey;
+        }
       }
     }
     if (!mesh) return;
@@ -2436,11 +2606,12 @@ export function createMorphSystem({
     );
     assignGeometry(geometry);
     builtKey = geometryConfigKey();
+    builtTopologyKey = geometryTopologyKey();
     noiseMix = morphParams.noiseEnabled ? noiseMix : 0;
     if (mesh?.geometry) {
-      captureBaseGeometry(mesh.geometry);
-      applyNoiseDeform(
-        mesh.geometry,
+      prepareBaseGeometry(mesh.geometry);
+      syncGpuNoise(
+        mesh,
         morphParams,
         noiseMix,
         morphParams.animateNoise ? elapsed : 0
@@ -2467,6 +2638,7 @@ export function createMorphSystem({
     if (composeMssgTicked(delta) && !liveRemeshedThisFrame && mesh && morphParams.shape === "mssg") {
       swapLiveGeometry(createMorphGeometry("mssg", morphParams.extent, morphParams));
       builtKey = geometryConfigKey();
+      builtTopologyKey = geometryTopologyKey();
     }
     liveRemeshedThisFrame = false;
     if (mssgSkeletonLines) mssgSkeletonLines.visible = Boolean(morphParams.mssgShowSkeleton);
@@ -2479,7 +2651,7 @@ export function createMorphSystem({
     elapsed += delta;
 
     if (!mesh.geometry.userData.basePosition) {
-      captureBaseGeometry(mesh.geometry);
+      prepareBaseGeometry(mesh.geometry);
     }
 
     const target = morphParams.noiseEnabled ? 1 : 0;
@@ -2491,7 +2663,7 @@ export function createMorphSystem({
     );
 
     const time = morphParams.animateNoise ? elapsed : 0;
-    applyNoiseDeform(mesh.geometry, morphParams, noiseMix, time);
+    syncGpuNoise(mesh, morphParams, noiseMix, time);
     // deformRibCompanions(mesh, morphParams, noiseMix, time);
     if (usingCompose()) {
       for (const [id, obj] of sideMeshes) {
@@ -2566,7 +2738,7 @@ export function createMorphSystem({
     const positions = snapshot instanceof Float32Array ? snapshot : snapshot?.positions;
     if (!mesh?.geometry || !positions) return false;
     const geometry = mesh.geometry;
-    if (!geometry.userData.basePosition) captureBaseGeometry(geometry);
+    if (!geometry.userData.basePosition) prepareBaseGeometry(geometry);
     const base = geometry.userData.basePosition;
     if (!base || base.length !== positions.length) {
       console.warn(
@@ -2584,7 +2756,9 @@ export function createMorphSystem({
     live.needsUpdate = true;
     refreshGeometryNormals(geometry);
     geometry.userData.baseNormal = new Float32Array(geometry.attributes.normal.array);
-    applyNoiseDeform(geometry, morphParams, noiseMix, elapsed);
+    geometry.userData.cpuNoiseApplied = false;
+    ensureNoiseCenters(geometry);
+    syncGpuNoise(mesh, morphParams, noiseMix, elapsed);
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     return true;
@@ -2604,7 +2778,8 @@ export function createMorphSystem({
     // A flowing skeleton would remesh over the sculpt on the next frame.
     if (morphParams.shape === "mssg") morphParams.mssgFlow = 0;
     const geometry = mesh.geometry;
-    if (!geometry.userData.basePosition) captureBaseGeometry(geometry);
+    if (!geometry.userData.basePosition) prepareBaseGeometry(geometry);
+    restoreBaseGeometry(geometry);
     const basePositions = geometry.userData.basePosition;
     const modified = deformFn({
       basePositions,
@@ -2619,7 +2794,10 @@ export function createMorphSystem({
     live.needsUpdate = true;
     refreshGeometryNormals(geometry);
     geometry.userData.baseNormal = new Float32Array(geometry.attributes.normal.array);
-    applyNoiseDeform(geometry, morphParams, noiseMix, elapsed);
+    geometry.userData.basePosition = new Float32Array(basePositions);
+    geometry.userData.cpuNoiseApplied = false;
+    ensureNoiseCenters(geometry);
+    syncGpuNoise(mesh, morphParams, noiseMix, elapsed);
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     return true;
@@ -2632,8 +2810,8 @@ export function createMorphSystem({
   function snapNoiseMix(value) {
     noiseMix = value;
     if (!mesh) return;
-    if (!mesh.geometry.userData.basePosition) captureBaseGeometry(mesh.geometry);
-    applyNoiseDeform(mesh.geometry, morphParams, noiseMix, elapsed);
+    if (!mesh.geometry.userData.basePosition) prepareBaseGeometry(mesh.geometry);
+    syncGpuNoise(mesh, morphParams, noiseMix, elapsed);
   }
 
   function exportBaseName() {
@@ -2644,12 +2822,43 @@ export function createMorphSystem({
       : `${morphParams.shape}-noise-${stamp}`;
   }
 
+  function noiseStateForMesh(source) {
+    if (source === mesh) {
+      return {
+        params: morphParams,
+        mix: noiseMix,
+        time: morphParams.animateNoise ? elapsed : 0,
+      };
+    }
+    const inst = instanceById(source.userData?.instanceId);
+    const params = inst ? displayedParams(inst) : morphParams;
+    return {
+      params,
+      mix: source.userData?.noiseMix ?? (params.noiseEnabled ? 1 : 0),
+      time: params.animateNoise ? elapsed : 0,
+    };
+  }
+
   function bakeExportMesh(source, name) {
     source.updateWorldMatrix(true, false);
     const material = Array.isArray(source.material)
       ? source.material.map((mat) => mat.clone())
       : source.material?.clone?.() || source.material;
-    const baked = new THREE.Mesh(source.geometry.clone(), material);
+    const geometry = source.geometry.clone();
+    const { params, mix, time } = noiseStateForMesh(source);
+    if (source.geometry.userData.basePosition && source.geometry.userData.baseNormal) {
+      geometry.userData.basePosition = new Float32Array(source.geometry.userData.basePosition);
+      geometry.userData.baseNormal = new Float32Array(source.geometry.userData.baseNormal);
+      geometry.userData.elementVertsPer = source.geometry.userData.elementVertsPer;
+      geometry.userData.elementCount = source.geometry.userData.elementCount;
+      geometry.userData.smoothByPosition = source.geometry.userData.smoothByPosition;
+      geometry.attributes.position.array.set(geometry.userData.basePosition);
+      if (geometry.attributes.normal) {
+        geometry.attributes.normal.array.set(geometry.userData.baseNormal);
+      }
+      applyNoiseDeform(geometry, params, mix, time);
+    }
+    const baked = new THREE.Mesh(geometry, material);
     baked.name = name;
     baked.geometry.applyMatrix4(source.matrixWorld);
     baked.position.set(0, 0, 0);
@@ -2890,6 +3099,7 @@ export function createMorphSystem({
     applySculptFromOrganism,
     applySculptSnapshot,
     sculptBase,
+    withCpuPickGeometry,
     getNoiseMix,
     snapNoiseMix,
     exportMorph,

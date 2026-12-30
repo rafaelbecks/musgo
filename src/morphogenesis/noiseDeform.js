@@ -116,6 +116,22 @@ export function captureBaseGeometry(geometry) {
     }
   }
   geometry.userData.baseNormal = new Float32Array(geometry.attributes.normal.array);
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  geometry.userData.baseRadius = geometry.boundingSphere?.radius ?? 1;
+  geometry.userData.cpuNoiseApplied = false;
+}
+
+export function restoreBaseGeometry(geometry) {
+  const basePos = geometry?.userData?.basePosition;
+  const baseNorm = geometry?.userData?.baseNormal;
+  if (!basePos || !baseNorm || !geometry.attributes?.position) return;
+  geometry.attributes.position.array.set(basePos);
+  geometry.attributes.position.needsUpdate = true;
+  if (geometry.attributes.normal) {
+    geometry.attributes.normal.array.set(baseNorm);
+    geometry.attributes.normal.needsUpdate = true;
+  }
+  geometry.userData.cpuNoiseApplied = false;
 }
 
 function getNoiseScale(params, timeSeconds) {
@@ -239,6 +255,7 @@ export function applyNoiseDeform(geometry, params, mix, timeSeconds = 0) {
     normal.array.set(baseNorm);
     position.needsUpdate = true;
     normal.needsUpdate = true;
+    geometry.userData.cpuNoiseApplied = false;
     return;
   }
 
@@ -248,4 +265,5 @@ export function applyNoiseDeform(geometry, params, mix, timeSeconds = 0) {
   } else {
     applyWholeNoise(geometry, params, mix, timeSeconds);
   }
+  geometry.userData.cpuNoiseApplied = true;
 }

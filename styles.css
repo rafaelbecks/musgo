@@ -230,6 +230,8 @@ textarea,
   overflow: hidden;
   min-width: 0;
   position: relative;
+  container-type: inline-size;
+  container-name: tools;
 }
 
 .panel-resize-handle {
@@ -859,7 +861,7 @@ textarea,
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 6px 0 16px;
+  padding: 0 0 16px;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -871,6 +873,10 @@ textarea,
 
 #tools-scroll .tp-rotv {
   background: transparent !important;
+}
+
+#tools-scroll .tp-rotv_c {
+  padding: 0 !important;
 }
 
 /* Tabs sit at the top of the tools panel (no nested root title) */
@@ -886,19 +892,30 @@ textarea,
   z-index: 5;
   display: flex !important;
   gap: 0;
+  width: 100%;
   background: var(--panel);
   border: none !important;
   border-bottom: 1px solid var(--border) !important;
   box-shadow: none !important;
-  padding: 0 6px !important;
+  padding: 0 !important;
   min-height: 0 !important;
+  overflow: hidden;
+}
+
+#tools-scroll .tp-tbiv {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  display: flex !important;
 }
 
 #tools-scroll .tp-tabv_t button,
 #tools-scroll .tp-tabv_ti,
 #tools-scroll .tp-tbiv_ti,
+#tools-scroll .tp-tbiv_b,
 #tools-scroll .tools-tab {
-  flex: 1;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -914,7 +931,7 @@ textarea,
   font-weight: 400 !important;
   letter-spacing: 0.02em;
   line-height: 1.2 !important;
-  padding: 8px 6px !important;
+  padding: 10px 6px !important;
   opacity: 1 !important;
 }
 
@@ -946,6 +963,24 @@ textarea,
 
 #tools-scroll .tools-tab__label {
   white-space: nowrap;
+}
+
+#tools-scroll .tp-tabv_c {
+  padding-top: 6px;
+}
+
+@container tools (max-width: 430px) {
+  #tools-scroll .tp-tabv_t button,
+  #tools-scroll .tp-tbiv_b,
+  #tools-scroll .tools-tab {
+    flex-direction: column;
+    gap: 3px;
+    padding: 7px 2px 8px !important;
+  }
+
+  #tools-scroll .tools-tab__label {
+    font-size: 10px;
+  }
 }
 
 #tools-scroll .tp-fldv_t {

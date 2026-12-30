@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { morphParams } from "./morphParams.js";
-import { createGielisGeometry } from "./gielis.js";
+import { createGielisGeometry, updateGielisGeometry } from "./gielis.js";
 import { createCatenoidsGeometry } from "./catenoids.js";
-import { createBaschetLeafGeometry } from "./baschetLeaf/index.js";
+import { createBaschetLeafGeometry, updateBaschetLeafGeometry } from "./baschetLeaf/index.js";
 import { createLSystemGeometry } from "./lsystem/index.js";
-import { createDlaGeometry } from "./dla/index.js";
+import { createDlaGeometry, updateDlaGeometry } from "./dla/index.js";
 import { createLeniaGeometry } from "./lenia/index.js";
 import { createMssgGeometry } from "./mssg/index.js";
 import { createRibsGeometry } from "./ribs/index.js";
@@ -102,6 +102,20 @@ export function createMorphGeometry(shape, extent, params = morphParams) {
 
     default:
       return new THREE.TorusGeometry(1, 0.35, 16, 64);
+  }
+}
+
+/** Rewrite base positions when only live deform params changed. */
+export function updateMorphGeometry(geometry, shape, extent, params = morphParams) {
+  switch (shape) {
+    case "gielis":
+      return updateGielisGeometry(geometry, extent, params);
+    case "baschetLeaf":
+      return updateBaschetLeafGeometry(geometry, extent, params);
+    case "dla":
+      return updateDlaGeometry(geometry, extent, params);
+    default:
+      return false;
   }
 }
 
