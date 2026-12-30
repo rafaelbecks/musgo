@@ -125,6 +125,7 @@ export async function bootApp({
   const technicalDrawingPanel = createTechnicalDrawingPanel({
     container: document.getElementById("techdraw-scroll"),
     drawing: technicalDrawing,
+    morphSystem,
   });
 
   function setTechnicalDrawing(on) {
@@ -448,6 +449,7 @@ export async function bootApp({
 
       if (technicalDrawing.isActive()) {
         technicalDrawing.update();
+        technicalDrawingPanel.refreshFormula();
         technicalDrawing.render();
       } else {
         sceneSystem.render();

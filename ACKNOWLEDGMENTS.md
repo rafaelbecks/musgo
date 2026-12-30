@@ -48,4 +48,5 @@ MUSGO stands on published research and open-source work. This page lists the alg
 - Blender sculpt brush icons — toolbar previews (CC0; see [`assets/sculpt-icons/ATTRIBUTION.md`](assets/sculpt-icons/ATTRIBUTION.md)).
 - [samwhitford/threejs-ordered-dithering-effect](https://github.com/samwhitford/threejs-ordered-dithering-effect) (MIT) — ordered dithering pass, via Cartografías Imposibles / LENTES; Bryce Bayer's ordered dither matrix.
 - [Tweakpane](https://tweakpane.github.io/docs/) and [@0b5vr/tweakpane-plugin-rotation](https://github.com/0b5vr/tweakpane-plugin-rotation) — parameter UI.
+- Curtis Hu, [tweakpane-latex](https://github.com/curtisjhu/tweakpane-latex) (MIT), with [KaTeX](https://katex.org/) — live formulae in the technical-drawing panel.
 - LFO modulation and MIDI CC mapping adapted from GLOW.

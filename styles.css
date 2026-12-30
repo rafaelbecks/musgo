@@ -24,7 +24,7 @@
   --accent-dim: #3d5a6e;
   --tools-width: 520px;
   --outliner-width: 220px;
-  --techdraw-width: 280px;
+  --techdraw-width: 340px;
   --header-h: 44px;
   --cursor: url("./assets/cursor.svg") 4 4, auto;
 }
@@ -136,6 +136,25 @@ textarea,
 #techdraw-scroll .tp-dfwv {
   width: 100% !important;
   max-width: 100%;
+}
+
+#techdraw-scroll .tp-induv_t,
+#techdraw-scroll .katex-display {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+#techdraw-scroll .tp-induv_t {
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+#techdraw-scroll .katex {
+  font-size: 1.05em;
+}
+
+#techdraw-scroll .katex-display {
+  margin: 0.45em 0;
 }
 
 #outliner {
