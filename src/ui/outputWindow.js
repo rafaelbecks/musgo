@@ -10,7 +10,7 @@ export function createOutputWindow({
   button = document.getElementById("output-pop"),
   onChange = () => {},
 } = {}) {
-  const icon = button?.querySelector("ion-icon");
+  const icon = button?.querySelector(".ui-icon");
   let outputWindow = null;
   let poll = 0;
 
@@ -28,7 +28,7 @@ export function createOutputWindow({
         open ? "Close output window" : "Open output in a separate window"
       );
     }
-    icon?.setAttribute("name", open ? "tv" : "tv-outline");
+    icon?.classList.toggle("is-filled", open);
     onChange(open);
   }
 

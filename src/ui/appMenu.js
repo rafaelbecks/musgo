@@ -2,8 +2,10 @@
  * Classic File / Edit / View / About menubar for the viewer header.
  */
 
+import { iconSvg } from "./icons.js";
+
 function menuIcon(name) {
-  return `<ion-icon class="app-menu__icon" name="${name}" aria-hidden="true"></ion-icon>`;
+  return iconSvg(name, { className: "ui-icon app-menu__icon" });
 }
 
 function findMenuItem(items, id) {
@@ -25,83 +27,83 @@ export function createAppMenu({
 
   const bar = document.createElement("nav");
   bar.className = "app-menu";
-  bar.setAttribute("aria-label", "Menú de la aplicación");
+  bar.setAttribute("aria-label", "Application menu");
 
   const menus = [
     {
       id: "file",
-      label: "Archivo",
+      label: "File",
       items: [
-        { id: "new", label: "Nuevo", shortcut: "⌘N", icon: "add-outline" },
-        { id: "open", label: "Abrir…", shortcut: "⌘O", icon: "folder-open-outline" },
-        { id: "save", label: "Guardar", shortcut: "⌘S", icon: "save-outline" },
-        { id: "saveAs", label: "Guardar como…", icon: "download-outline" },
+        { id: "new", label: "New", shortcut: "⌘N", icon: "plus" },
+        { id: "open", label: "Open…", shortcut: "⌘O", icon: "folder-open" },
+        { id: "save", label: "Save", shortcut: "⌘S", icon: "save" },
+        { id: "saveAs", label: "Save as…", icon: "download" },
         { type: "separator" },
         {
           type: "submenu",
           id: "import",
-          label: "Importar",
-          icon: "cloud-upload-outline",
+          label: "Import",
+          icon: "upload",
           items: [
-            { id: "importGlb", label: "GLB…", icon: "cube-outline" },
-            { id: "importObj", label: "OBJ…", icon: "shapes-outline" },
-            { id: "importUsdz", label: "USDZ…", icon: "scan-outline" },
-            { id: "importStl", label: "STL…", icon: "triangle-outline" },
+            { id: "importGlb", label: "GLB…", icon: "box" },
+            { id: "importObj", label: "OBJ…", icon: "shapes" },
+            { id: "importUsdz", label: "USDZ…", icon: "scan" },
+            { id: "importStl", label: "STL…", icon: "triangle" },
           ],
         },
         {
           type: "submenu",
           id: "export",
-          label: "Exportar",
-          icon: "share-outline",
+          label: "Export",
+          icon: "share-2",
           items: [
-            { id: "exportGlb", label: "GLB…", icon: "cube-outline" },
-            { id: "exportObj", label: "OBJ…", icon: "shapes-outline" },
-            { id: "exportStl", label: "STL…", icon: "triangle-outline" },
-            { id: "exportJson", label: "JSON…", icon: "code-slash-outline" },
+            { id: "exportGlb", label: "GLB…", icon: "box" },
+            { id: "exportObj", label: "OBJ…", icon: "shapes" },
+            { id: "exportStl", label: "STL…", icon: "triangle" },
+            { id: "exportJson", label: "JSON…", icon: "file-code" },
           ],
         },
         { type: "separator" },
-        { id: "examples", label: "Ejemplos…", icon: "bug-outline" },
+        { id: "examples", label: "Examples…", icon: "library" },
         {
           id: "fotogrametrias",
-          label: "Fotogrametrías secta…",
-          icon: "scan-outline",
+          label: "Photogrammetry collection…",
+          icon: "scan-search",
         },
       ],
     },
     {
       id: "edit",
-      label: "Editar",
+      label: "Edit",
       items: [
         {
           id: "undo",
-          label: "Deshacer",
+          label: "Undo",
           shortcut: "⌘Z",
-          icon: "arrow-undo-outline",
+          icon: "undo-2",
           enabled: () => actions.canUndo?.(),
         },
         {
           id: "redo",
-          label: "Rehacer",
+          label: "Redo",
           shortcut: "⇧⌘Z",
-          icon: "arrow-redo-outline",
+          icon: "redo-2",
           enabled: () => actions.canRedo?.(),
         },
         { type: "separator" },
-        { id: "history", label: "Historial…", icon: "time-outline" },
+        { id: "history", label: "History…", icon: "history" },
       ],
     },
     {
       id: "view",
-      label: "Vista",
+      label: "View",
       items: [
         {
           id: "showcase",
           label: "Showcase",
           shortcut: "⌃I",
           type: "checkbox",
-          icon: "expand-outline",
+          icon: "maximize",
           checked: () => actions.isShowcase?.(),
         },
         { type: "separator" },
@@ -109,14 +111,14 @@ export function createAppMenu({
           id: "wireframe",
           label: "Wireframe",
           type: "checkbox",
-          icon: "grid-outline",
+          icon: "wireframe",
           checked: () => actions.isWireframe?.(),
         },
         {
           id: "technicalDrawing",
           label: "Technical drawing",
           type: "checkbox",
-          icon: "easel-outline",
+          icon: "ruler",
           visible: () => actions.isExperimental?.(),
           checked: () => actions.isTechnicalDrawing?.(),
         },
@@ -124,52 +126,60 @@ export function createAppMenu({
           id: "grid",
           label: "Grid",
           type: "checkbox",
-          icon: "apps-outline",
+          icon: "grid-3x3",
           checked: () => actions.isGrid?.(),
         },
         {
           id: "axes",
-          label: "Ejes",
+          label: "Axes",
           type: "checkbox",
-          icon: "move-outline",
+          icon: "axes",
           checked: () => actions.isAxes?.(),
         },
         {
           id: "fps",
-          label: "FPS",
+          label: "FPS graph",
           type: "checkbox",
-          icon: "speedometer-outline",
+          icon: "gauge",
           checked: () => actions.isFps?.(),
         },
         {
           id: "sculptToolbar",
-          label: "Sculpt toolbar",
+          label: "Sculpt mode",
           type: "checkbox",
-          icon: "brush-outline",
+          icon: "paintbrush",
           checked: () => actions.isSculptToolbar?.(),
         },
+      ],
+    },
+    {
+      id: "window",
+      label: "Window",
+      items: [
+        {
+          id: "outputWindow",
+          label: "Output window",
+          type: "checkbox",
+          icon: "monitor",
+          checked: () => actions.isOutputWindow?.(),
+        },
+        { id: "externalSystems", label: "External systems…", icon: "cable" },
         { type: "separator" },
         {
           id: "experimental",
           label: "Experimental features",
           type: "checkbox",
-          icon: "flask-outline",
+          icon: "flask-conical",
           checked: () => actions.isExperimental?.(),
-        },
-        {
-          id: "outputWindow",
-          label: "Output window",
-          type: "checkbox",
-          icon: "tv-outline",
-          checked: () => actions.isOutputWindow?.(),
         },
       ],
     },
     {
-      id: "about",
-      label: "Acerca de",
+      id: "help",
+      label: "Help",
       items: [
-        { id: "about", label: "Acerca de MUSGO…", icon: "information-circle-outline" },
+        { id: "shortcuts", label: "Keyboard shortcuts…", icon: "keyboard" },
+        { id: "about", label: "About MUSGO…", icon: "info" },
       ],
     },
   ];
@@ -324,7 +334,7 @@ export function createAppMenu({
     const iconHtml = item.icon
       ? menuIcon(item.icon)
       : `<span class="app-menu__icon" aria-hidden="true"></span>`;
-    btn.innerHTML = `${iconHtml}<span class="app-menu__label">${item.label}</span><ion-icon class="app-menu__icon app-menu__chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>`;
+    btn.innerHTML = `${iconHtml}<span class="app-menu__label">${item.label}</span>${iconSvg("chevron-right", { className: "ui-icon app-menu__icon app-menu__chevron" })}`;
 
     const submenu = document.createElement("div");
     submenu.className = "app-menu__submenu";

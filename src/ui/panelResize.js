@@ -1,7 +1,7 @@
-const STORAGE_KEY = "resonant-torus-panel-sizes";
+const STORAGE_KEY = "resonant-torus-panel-sizes-v2";
 
 const LIMITS = {
-  toolsWidth: { min: 280, max: 720 },
+  toolsWidth: { min: 300, max: 720 },
   outlinerWidth: { min: 180, max: 720 },
 };
 

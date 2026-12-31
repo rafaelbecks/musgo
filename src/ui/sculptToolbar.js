@@ -6,6 +6,7 @@ import {
 } from "../morphogenesis/sculptEngine.js";
 import { commitOrganismHistoryNow } from "../morphogenesis/organismHistory.js";
 import { syncOrganismDirty } from "../morphogenesis/organismState.js";
+import { iconSvg } from "./icons.js";
 
 const SCULPT_CURSOR = 'url("./assets/cursor-sculpt.svg") 12 3, crosshair';
 const DEFAULT_CURSOR = 'url("./assets/cursor.svg") 4 4, auto';
@@ -308,7 +309,7 @@ export function createSculptToolbar({
   launcher.type = "button";
   launcher.className = "sculpt-toolbar__launcher";
   launcher.setAttribute("aria-label", "Open sculpt toolbar");
-  launcher.innerHTML = `<ion-icon name="brush-outline" aria-hidden="true"></ion-icon>`;
+  launcher.innerHTML = iconSvg("paintbrush");
   launcher.addEventListener("click", () => setVisible(true));
   mount.appendChild(launcher);
 
@@ -343,8 +344,8 @@ export function createSculptToolbar({
     btn.dataset.tool = tool.id;
     btn.setAttribute("aria-label", tool.label);
     btn.setAttribute("aria-pressed", tool.id === state.tool ? "true" : "false");
-    btn.innerHTML = tool.ionIcon
-      ? `<ion-icon class="sculpt-toolbar__tool-icon" name="${tool.ionIcon}" aria-hidden="true"></ion-icon>`
+    btn.innerHTML = tool.icon
+      ? iconSvg(tool.icon, { className: "ui-icon sculpt-toolbar__tool-icon" })
       : `<img class="sculpt-toolbar__tool-icon" src="${tool.iconSrc}" alt="" aria-hidden="true" />`;
     btn.addEventListener("click", () => {
       hideTooltip();
@@ -367,7 +368,7 @@ export function createSculptToolbar({
   closeBtn.type = "button";
   closeBtn.className = "sculpt-toolbar__btn sculpt-toolbar__close";
   closeBtn.setAttribute("aria-label", "Close sculpt toolbar");
-  closeBtn.innerHTML = `<ion-icon name="close-outline" aria-hidden="true"></ion-icon>`;
+  closeBtn.innerHTML = iconSvg("x");
   closeBtn.addEventListener("click", () => {
     hideTooltip();
     setVisible(false);
@@ -389,7 +390,7 @@ export function createSculptToolbar({
     wrap.className = "sculpt-toolbar__slider";
     wrap.innerHTML = `
       <span class="sculpt-toolbar__slider-head">
-        <ion-icon name="${icon}" aria-hidden="true"></ion-icon>
+        ${iconSvg(icon)}
         <span class="sculpt-toolbar__slider-label">${label}</span>
         <span class="sculpt-toolbar__slider-value"></span>
       </span>
@@ -413,7 +414,7 @@ export function createSculptToolbar({
 
   const sizeSlider = makeSlider({
     label: "Size",
-    icon: "radio-button-off-outline",
+    icon: "circle-dot",
     min: 0.05,
     max: 1.2,
     step: 0.01,
@@ -428,7 +429,7 @@ export function createSculptToolbar({
 
   const strengthSlider = makeSlider({
     label: "Strength",
-    icon: "flash-outline",
+    icon: "zap",
     min: 0.05,
     max: 1,
     step: 0.01,
@@ -442,7 +443,7 @@ export function createSculptToolbar({
 
   const detailSlider = makeSlider({
     label: "Detail",
-    icon: "apps-outline",
+    icon: "grid-3x3",
     min: 0,
     max: 1,
     step: 0.01,
@@ -461,7 +462,7 @@ export function createSculptToolbar({
 
   const symWrap = document.createElement("div");
   symWrap.className = "sculpt-toolbar__symmetry";
-  symWrap.innerHTML = `<span class="sculpt-toolbar__sym-label"><ion-icon name="git-compare-outline" aria-hidden="true"></ion-icon> Symmetry</span>`;
+  symWrap.innerHTML = `<span class="sculpt-toolbar__sym-label">${iconSvg("flip-horizontal-2")} Symmetry</span>`;
   const symBtns = document.createElement("div");
   symBtns.className = "sculpt-toolbar__sym-btns";
   for (const axis of ["x", "y", "z"]) {

@@ -2,6 +2,8 @@
  * Examples modal — list + load .organism files from ./examples/
  */
 
+import { iconSvg } from "./icons.js";
+
 const EXAMPLES_INDEX_URL = "./examples/index.json";
 const EXAMPLES_BASE = "./examples/";
 
@@ -42,7 +44,7 @@ export function createExamplesModal({
     btn.className = "examples-btn";
     btn.title = "Examples";
     btn.setAttribute("aria-label", "Examples");
-    btn.innerHTML = `<ion-icon name="bug-outline"></ion-icon>`;
+    btn.innerHTML = iconSvg("library");
     buttonParent.appendChild(btn);
   } else if (!onSelectExample) {
     return { open() {}, close() {}, destroy() {} };

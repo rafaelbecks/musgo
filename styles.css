@@ -22,7 +22,7 @@
   --muted: #8a8890;
   --accent: #7eb8da;
   --accent-dim: #3d5a6e;
-  --tools-width: 520px;
+  --tools-width: 380px;
   --outliner-width: 220px;
   --techdraw-width: 340px;
   --header-h: 44px;
@@ -226,9 +226,17 @@ textarea,
   box-sizing: border-box;
 }
 
-.outliner__item > ion-icon {
-  font-size: 14px;
+.ui-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
+  pointer-events: none;
+}
+
+.outliner__item > .ui-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .outliner__name {
@@ -301,7 +309,7 @@ textarea,
   grid-row: 1;
   grid-column: 2;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   background: var(--panel);
   overflow: hidden;
   min-width: 0;
@@ -451,7 +459,7 @@ textarea,
 }
 
 .app-menu__action:hover {
-  background: color-mix(in srgb, var(--accent, #7dbeff) 18%, transparent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .app-menu__action:disabled {
@@ -463,7 +471,6 @@ textarea,
   flex-shrink: 0;
   width: 14px;
   height: 14px;
-  font-size: 14px;
   color: var(--muted);
 }
 
@@ -486,7 +493,7 @@ textarea,
   flex-shrink: 0;
   font-size: 11px;
   line-height: 1;
-  color: var(--accent, #7dbeff);
+  color: var(--accent);
 }
 
 .app-menu__action.is-checked .app-menu__check::before {
@@ -564,9 +571,10 @@ textarea,
 }
 
 .help-btn svg,
-.examples-btn ion-icon {
+.examples-btn .ui-icon,
+.outliner__add .ui-icon,
+.panel-header--viewer .icon-button .ui-icon {
   display: block;
-  font-size: 18px;
   width: 18px;
   height: 18px;
 }
@@ -704,13 +712,14 @@ textarea,
 }
 
 .sculpt-toolbar__launcher:hover {
-  background: rgba(126, 184, 218, 0.12);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   border-color: var(--accent-dim);
   color: var(--accent);
 }
 
-.sculpt-toolbar__launcher ion-icon {
-  font-size: 20px;
+.sculpt-toolbar__launcher .ui-icon {
+  width: 20px;
+  height: 20px;
 }
 
 .sculpt-toolbar__tools {
@@ -749,11 +758,11 @@ textarea,
 }
 
 .sculpt-toolbar__btn:hover {
-  background: rgba(126, 184, 218, 0.12);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .sculpt-toolbar__btn.is-active {
-  background: rgba(126, 184, 218, 0.22);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
   border-color: var(--accent-dim);
   color: var(--accent);
 }
@@ -766,8 +775,9 @@ textarea,
   background: var(--border);
 }
 
-.sculpt-toolbar__close ion-icon {
-  font-size: 20px;
+.sculpt-toolbar__close .ui-icon {
+  width: 20px;
+  height: 20px;
 }
 
 .sculpt-toolbar__tooltip {
@@ -846,8 +856,9 @@ textarea,
   color: var(--muted);
 }
 
-.sculpt-toolbar__slider-head ion-icon {
-  font-size: 14px;
+.sculpt-toolbar__slider-head .ui-icon {
+  width: 14px;
+  height: 14px;
   color: var(--text);
 }
 
@@ -895,8 +906,9 @@ textarea,
   color: var(--muted);
 }
 
-.sculpt-toolbar__sym-label ion-icon {
-  font-size: 14px;
+.sculpt-toolbar__sym-label .ui-icon {
+  width: 14px;
+  height: 14px;
   color: var(--text);
 }
 
@@ -919,10 +931,10 @@ textarea,
 }
 
 .sculpt-toolbar__sym-btn.is-active {
-  background: rgba(126, 184, 218, 0.22);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
   border-color: var(--accent-dim);
   color: var(--accent);
-  box-shadow: 0 0 10px rgba(126, 184, 218, 0.2);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .fps-graph[hidden] {
@@ -935,6 +947,7 @@ textarea,
 
 #tools-scroll {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow: auto;
   padding: 0 0 16px;
@@ -955,7 +968,7 @@ textarea,
   padding: 0 !important;
 }
 
-/* Tabs sit at the top of the tools panel (no nested root title) */
+/* Inspector tabs are driven by the icon rail. */
 #tools-scroll .tp-tabv,
 #tools-scroll .tp-tbiv {
   margin: 0 !important;
@@ -963,19 +976,12 @@ textarea,
 
 #tools-scroll .tp-tabv_t,
 #tools-scroll .tp-tbiv_t {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex !important;
-  gap: 0;
-  width: 100%;
-  background: var(--panel);
-  border: none !important;
-  border-bottom: 1px solid var(--border) !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-  min-height: 0 !important;
-  overflow: hidden;
+  display: none !important;
+}
+
+#tools-scroll .tp-tabv_t,
+#tools-scroll .tp-tbiv_t {
+  display: none !important;
 }
 
 #tools-scroll .tp-tbiv {
@@ -1125,7 +1131,7 @@ textarea,
 
 @media (max-width: 900px) {
   :root {
-    --tools-width: 400px;
+    --tools-width: 320px;
   }
 }
 
@@ -1141,6 +1147,8 @@ body.is-showcase .sculpt-toolbar__tooltip,
 body.is-showcase .fps-graph,
 body.is-showcase .midi-legend,
 body.is-showcase .help-modal,
+body.is-showcase .viewport-toolbar,
+body.is-showcase .status-bar,
 body.is-showcase #loading,
 body.is-showcase #viewer-mount .vr-button,
 body.is-showcase #viewer-mount #VRButton {
@@ -1168,6 +1176,8 @@ body.is-output .panel-header,
 body.is-output .app-menu,
 body.is-output .sculpt-toolbar,
 body.is-output .fps-graph,
+body.is-output .viewport-toolbar,
+body.is-output .status-bar,
 body.is-output #loading,
 body.is-output #viewer-mount .vr-button,
 body.is-output #viewer-mount #VRButton {
@@ -1808,4 +1818,223 @@ body.musgo-file-dragover #app:not([hidden]) #viewer-panel {
 .history-modal__badge[hidden] {
   display: none;
 }
+
+/* —— UI redesign: rail, viewport toolbar, status, compact inspector —— */
+
+.tools-rail-col {
+  width: 76px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+  min-height: 0;
+}
+
+.tools-rail {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 4px;
+  overflow: auto;
+  min-height: 0;
+}
+
+.tools-rail__btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+  padding: 6px 2px;
+  cursor: var(--cursor);
+}
+
+.tools-rail__btn .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.tools-rail__label {
+  font-size: 9px;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  text-align: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.tools-rail__btn:hover,
+.tools-rail__btn.is-active {
+  color: var(--text);
+}
+
+.tools-rail__btn.is-active {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.viewport-toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px 8px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  flex-shrink: 0;
+}
+
+.viewport-toolbar__group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.viewport-toolbar__group + .viewport-toolbar__group {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.viewport-toolbar__btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: var(--cursor);
+}
+
+.viewport-toolbar__btn .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.viewport-toolbar__btn:hover,
+.viewport-toolbar__btn.is-active {
+  color: var(--text);
+}
+
+.viewport-toolbar__btn.is-active {
+  color: var(--accent);
+}
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 22px;
+  padding: 0 10px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.status-bar__spacer {
+  flex: 1;
+}
+
+.status-bar__item--mono {
+  font-family: "IBM Plex Mono", monospace;
+}
+
+.status-bar__item.is-dirty {
+  color: var(--accent);
+}
+
+.sculpt-toolbar__launcher {
+  display: none !important;
+}
+
+#tools-scroll .tp-lblv,
+#external-midi-host .tp-lblv {
+  min-height: 22px;
+}
+
+#tools-scroll .tp-p2dv,
+#tools-scroll .tp-p3dv,
+#tools-scroll .tp-pndv {
+  width: 100%;
+}
+
+#tools-scroll .tp-fldv_t,
+#external-midi-host .tp-fldv_t {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+
+#external-midi-host .tp-dfwv,
+#external-midi-host .tp-rotv {
+  width: 100% !important;
+  background: transparent !important;
+}
+
+.external-systems-modal__content,
+.shortcuts-modal__content {
+  width: min(560px, 92vw);
+  max-height: min(80vh, 720px);
+}
+
+.external-systems-modal__tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.external-systems-modal__tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 8px 10px;
+  cursor: var(--cursor);
+  font: inherit;
+}
+
+.external-systems-modal__tab.is-active {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.external-systems-modal__soon {
+  margin: 12px 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.shortcuts-modal__list {
+  margin: 0;
+}
+
+.shortcuts-modal__row {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.shortcuts-modal__row dt {
+  font-family: "IBM Plex Mono", monospace;
+  color: var(--text);
+}
+
+.shortcuts-modal__row dd {
+  margin: 0;
+  color: var(--muted);
+}
+
 
