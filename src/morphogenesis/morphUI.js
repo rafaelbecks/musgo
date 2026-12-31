@@ -27,6 +27,7 @@ import {
   modelsToOptions,
 } from "./modelCatalog.js";
 import { pickModelFile } from "../ui/modelFilePicker.js";
+import { bindPoint2 } from "../ui/pointBindings.js";
 import {
   saveOrganism,
   pickOrganismFile,
@@ -142,9 +143,19 @@ export async function setupMorphUI(
   container,
   morphSystem,
   onChange,
-  { onGlassEnable, onOrganismLoaded, onPickPrimitive, refreshPane, pane } = {}
+  {
+    onGlassEnable,
+    onOrganismLoaded,
+    onPickPrimitive,
+    refreshPane,
+    pane,
+    materialTab,
+    deformTab,
+  } = {}
 ) {
   const folder = container;
+  const materialRoot = materialTab ?? folder;
+  const deformRoot = deformTab ?? folder;
   if (pane) {
     pane.registerPlugin(TweakpaneRotationInputPlugin);
     pane.on("change", () => {
@@ -194,7 +205,7 @@ export async function setupMorphUI(
     }
 
     modelInput = modelFolder.addBinding(morphParams, "modelFile", {
-      label: "model",
+      label: "Model",
       options: modelsToOptions(allModels()),
     });
     modelInput.on("change", async () => {
@@ -282,7 +293,7 @@ export async function setupMorphUI(
   let syncingSceneUi = false;
   const primitiveFolder = folder.addFolder({ title: "Primitive", expanded: true });
   const primitiveButton = primitiveFolder
-    .addButton({ title: SHAPE_LABELS[morphParams.shape] ?? morphParams.shape, label: "primitive" })
+    .addButton({ title: SHAPE_LABELS[morphParams.shape] ?? morphParams.shape, label: "Primitive" })
     .on("click", () => onPickPrimitive?.());
 
   function syncPrimitivePick() {
@@ -292,13 +303,13 @@ export async function setupMorphUI(
   modelFolder = folder.addFolder({ title: "Model collection", expanded: true });
   buildModelControls();
 
-  bind(folder, morphParams, "extent", { label: "extent", min: 0.5, max: 10, step: 0.1 }, onChange);
+  bind(folder, morphParams, "extent", { label: "Extent", min: 0.5, max: 10, step: 0.1 }, onChange);
 
   segmentsInput = bind(
     folder,
     morphParams,
     "shapeSegments",
-    { label: "segments", min: 16, max: 256, step: 1 },
+    { label: "Segments", min: 16, max: 256, step: 1 },
     onChange
   );
 
@@ -306,7 +317,7 @@ export async function setupMorphUI(
     folder,
     morphParams,
     "envelopeRadius",
-    { label: "radius scale", min: 0.3, max: 3, step: 0.05 },
+    { label: "Radius scale", min: 0.3, max: 3, step: 0.05 },
     onChange
   );
 
@@ -315,7 +326,7 @@ export async function setupMorphUI(
     shapeFolders.circle,
     morphParams,
     "circleVertices",
-    { label: "vertices", min: 3, max: 128, step: 1 },
+    { label: "Vertices", min: 3, max: 128, step: 1 },
     onChange
   );
 
@@ -324,7 +335,7 @@ export async function setupMorphUI(
     shapeFolders.uvSphere,
     morphParams,
     "sphereRings",
-    { label: "rings", min: 2, max: 64, step: 1 },
+    { label: "Rings", min: 2, max: 64, step: 1 },
     onChange
   );
 
@@ -333,21 +344,21 @@ export async function setupMorphUI(
     shapeFolders.cylinder,
     morphParams,
     "cylinderRadius",
-    { label: "radius", min: 0.05, max: 3, step: 0.01 },
+    { label: "Radius", min: 0.05, max: 3, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.cylinder,
     morphParams,
     "cylinderDepth",
-    { label: "depth", min: 0.05, max: 6, step: 0.01 },
+    { label: "Depth", min: 0.05, max: 6, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.cylinder,
     morphParams,
     "cylinderVertices",
-    { label: "vertices", min: 3, max: 128, step: 1 },
+    { label: "Vertices", min: 3, max: 128, step: 1 },
     onChange
   );
 
@@ -356,28 +367,28 @@ export async function setupMorphUI(
     shapeFolders.cone,
     morphParams,
     "coneRadius1",
-    { label: "radius 1", min: 0.05, max: 3, step: 0.01 },
+    { label: "Radius 1", min: 0.05, max: 3, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.cone,
     morphParams,
     "coneRadius2",
-    { label: "radius 2", min: 0, max: 3, step: 0.01 },
+    { label: "Radius 2", min: 0, max: 3, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.cone,
     morphParams,
     "coneDepth",
-    { label: "depth", min: 0.05, max: 6, step: 0.01 },
+    { label: "Depth", min: 0.05, max: 6, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.cone,
     morphParams,
     "coneVertices",
-    { label: "vertices", min: 3, max: 128, step: 1 },
+    { label: "Vertices", min: 3, max: 128, step: 1 },
     onChange
   );
 
@@ -386,7 +397,7 @@ export async function setupMorphUI(
     shapeFolders.torus,
     morphParams,
     "torusTube",
-    { label: "tube", min: 0.05, max: 0.8, step: 0.01 },
+    { label: "Tube", min: 0.05, max: 0.8, step: 0.01 },
     onChange
   );
 
@@ -395,46 +406,46 @@ export async function setupMorphUI(
     shapeFolders.knot,
     morphParams,
     "torusKnotRadius",
-    { label: "radius", min: 0.2, max: 2, step: 0.05 },
+    { label: "Radius", min: 0.2, max: 2, step: 0.05 },
     onChange
   );
   bind(
     shapeFolders.knot,
     morphParams,
     "torusKnotTube",
-    { label: "tube", min: 0.05, max: 0.8, step: 0.01 },
+    { label: "Tube", min: 0.05, max: 0.8, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.knot,
     morphParams,
     "torusKnotTubularSegments",
-    { label: "tubular segs", min: 16, max: 512, step: 1 },
+    { label: "Tubular segs", min: 16, max: 512, step: 1 },
     onChange
   );
   bind(
     shapeFolders.knot,
     morphParams,
     "torusKnotRadialSegments",
-    { label: "radial segs", min: 4, max: 64, step: 1 },
+    { label: "Radial segs", min: 4, max: 64, step: 1 },
     onChange
   );
-  bind(shapeFolders.knot, morphParams, "torusKnotP", { label: "p", min: 1, max: 12, step: 1 }, onChange);
-  bind(shapeFolders.knot, morphParams, "torusKnotQ", { label: "q", min: 1, max: 12, step: 1 }, onChange);
+  bind(shapeFolders.knot, morphParams, "torusKnotP", { label: "P", min: 1, max: 12, step: 1 }, onChange);
+  bind(shapeFolders.knot, morphParams, "torusKnotQ", { label: "Q", min: 1, max: 12, step: 1 }, onChange);
 
   shapeFolders.catenoids = folder.addFolder({ title: "Catenoids", expanded: true });
   bind(
     shapeFolders.catenoids,
     morphParams,
     "catenoidVSegments",
-    { label: "v segments", min: 16, max: 256, step: 1 },
+    { label: "V segments", min: 16, max: 256, step: 1 },
     onChange
   );
   bind(
     shapeFolders.catenoids,
     morphParams,
     "catenoidMode",
-    { label: "mode", options: CATENOID_MODE_OPTIONS },
+    { label: "Mode", options: CATENOID_MODE_OPTIONS },
     (ev) => {
       syncShapeFolders();
       onChange?.(ev);
@@ -444,35 +455,35 @@ export async function setupMorphUI(
     shapeFolders.catenoids,
     morphParams,
     "catenoidSpan",
-    { label: "span", min: 0.4, max: 2.5, step: 0.05 },
+    { label: "Span", min: 0.4, max: 2.5, step: 0.05 },
     onChange
   );
   bind(
     shapeFolders.catenoids,
     morphParams,
     "catenoidDeform",
-    { label: "deform", min: -0.8, max: 0.8, step: 0.01 },
+    { label: "Deform", min: -0.8, max: 0.8, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.catenoids,
     morphParams,
     "catenoidTwist",
-    { label: "twist", min: -Math.PI, max: Math.PI, step: 0.01 },
+    { label: "Twist", min: -Math.PI, max: Math.PI, step: 0.01 },
     onChange
   );
   shapeFolders.catenoidStackCount = bind(
     shapeFolders.catenoids,
     morphParams,
     "catenoidStackCount",
-    { label: "stack count", min: 2, max: 7, step: 1 },
+    { label: "Stack count", min: 2, max: 7, step: 1 },
     onChange
   );
   shapeFolders.catenoidStackSpacing = bind(
     shapeFolders.catenoids,
     morphParams,
     "catenoidStackSpacing",
-    { label: "neck span", min: 0.35, max: 5, step: 0.05 },
+    { label: "Neck span", min: 0.35, max: 5, step: 0.05 },
     onChange
   );
 
@@ -493,43 +504,43 @@ export async function setupMorphUI(
   );
 
   const gielisTheta = shapeFolders.gielis.addFolder({ title: "θ set (longitude)", expanded: true });
-  bind(gielisTheta, morphParams, "gielisFamily1", { label: "family", options: GIELIS_FAMILY_OPTIONS }, onChange);
-  bind(gielisTheta, morphParams, "gielisA1", { label: "a", min: 0.05, max: 4, step: 0.05 }, onChange);
-  bind(gielisTheta, morphParams, "gielisB1", { label: "b", min: 0.05, max: 4, step: 0.05 }, onChange);
-  bind(gielisTheta, morphParams, "gielisM1", { label: "m", min: 0, max: 20, step: 0.1 }, onChange);
-  bind(gielisTheta, morphParams, "gielisN11", { label: "n1", min: -20, max: 40, step: 0.1 }, onChange);
-  bind(gielisTheta, morphParams, "gielisN12", { label: "n2", min: -20, max: 40, step: 0.1 }, onChange);
-  bind(gielisTheta, morphParams, "gielisN13", { label: "n3", min: -20, max: 40, step: 0.1 }, onChange);
+  bind(gielisTheta, morphParams, "gielisFamily1", { label: "Family", options: GIELIS_FAMILY_OPTIONS }, onChange);
+  bind(gielisTheta, morphParams, "gielisA1", { label: "A", min: 0.05, max: 4, step: 0.05 }, onChange);
+  bind(gielisTheta, morphParams, "gielisB1", { label: "B", min: 0.05, max: 4, step: 0.05 }, onChange);
+  bind(gielisTheta, morphParams, "gielisM1", { label: "M", min: 0, max: 20, step: 0.1 }, onChange);
+  bind(gielisTheta, morphParams, "gielisN11", { label: "N1", min: -20, max: 40, step: 0.1 }, onChange);
+  bind(gielisTheta, morphParams, "gielisN12", { label: "N2", min: -20, max: 40, step: 0.1 }, onChange);
+  bind(gielisTheta, morphParams, "gielisN13", { label: "N3", min: -20, max: 40, step: 0.1 }, onChange);
 
   const gielisPhi = shapeFolders.gielis.addFolder({ title: "φ set (latitude)", expanded: true });
-  bind(gielisPhi, morphParams, "gielisFamily2", { label: "family", options: GIELIS_FAMILY_OPTIONS }, onChange);
-  bind(gielisPhi, morphParams, "gielisA2", { label: "a", min: 0.05, max: 4, step: 0.05 }, onChange);
-  bind(gielisPhi, morphParams, "gielisB2", { label: "b", min: 0.05, max: 4, step: 0.05 }, onChange);
-  bind(gielisPhi, morphParams, "gielisM2", { label: "m", min: 0, max: 20, step: 0.1 }, onChange);
-  bind(gielisPhi, morphParams, "gielisN21", { label: "n1", min: -20, max: 40, step: 0.1 }, onChange);
-  bind(gielisPhi, morphParams, "gielisN22", { label: "n2", min: -20, max: 40, step: 0.1 }, onChange);
-  bind(gielisPhi, morphParams, "gielisN23", { label: "n3", min: -20, max: 40, step: 0.1 }, onChange);
+  bind(gielisPhi, morphParams, "gielisFamily2", { label: "Family", options: GIELIS_FAMILY_OPTIONS }, onChange);
+  bind(gielisPhi, morphParams, "gielisA2", { label: "A", min: 0.05, max: 4, step: 0.05 }, onChange);
+  bind(gielisPhi, morphParams, "gielisB2", { label: "B", min: 0.05, max: 4, step: 0.05 }, onChange);
+  bind(gielisPhi, morphParams, "gielisM2", { label: "M", min: 0, max: 20, step: 0.1 }, onChange);
+  bind(gielisPhi, morphParams, "gielisN21", { label: "N1", min: -20, max: 40, step: 0.1 }, onChange);
+  bind(gielisPhi, morphParams, "gielisN22", { label: "N2", min: -20, max: 40, step: 0.1 }, onChange);
+  bind(gielisPhi, morphParams, "gielisN23", { label: "N3", min: -20, max: 40, step: 0.1 }, onChange);
 
   shapeFolders.leaf = folder.addFolder({ title: "Leaf", expanded: true });
-  bind(shapeFolders.leaf, morphParams, "leafRadius", { label: "radius", min: 0.1, max: 3, step: 0.05 }, onChange);
-  bind(shapeFolders.leaf, morphParams, "leafWidthScale", { label: "widthScale", min: 0.1, max: 2, step: 0.05 }, onChange);
-  bind(shapeFolders.leaf, morphParams, "leafHeightScale", { label: "heightScale", min: 0.2, max: 3, step: 0.05 }, onChange);
-  bind(shapeFolders.leaf, morphParams, "leafExponent", { label: "exponent", min: 0.1, max: 5, step: 0.05 }, onChange);
-  bind(shapeFolders.leaf, morphParams, "leafAsymmetry", { label: "asymmetry", min: -0.8, max: 0.8, step: 0.01 }, onChange);
-  bind(shapeFolders.leaf, morphParams, "leafTopPinch", { label: "topPinch", min: 0, max: 0.9, step: 0.01 }, onChange);
-  bind(shapeFolders.leaf, morphParams, "leafBottomPinch", { label: "bottomPinch", min: 0, max: 0.9, step: 0.01 }, onChange);
-  bind(shapeFolders.leaf, morphParams, "leafSkew", { label: "skew", min: -1, max: 1, step: 0.01 }, onChange);
-  bind(shapeFolders.leaf, morphParams, "leafBulge", { label: "bulge", min: 0.2, max: 0.8, step: 0.01 }, onChange);
-  bind(shapeFolders.leaf, morphParams, "leafFoldDepth", { label: "fold", min: 0, max: 1, step: 0.01 }, onChange);
-  bind(shapeFolders.leaf, morphParams, "leafFoldPower", { label: "fold curve", min: 0.3, max: 2.5, step: 0.05 }, onChange);
-  bind(shapeFolders.leaf, morphParams, "leafResolution", { label: "resolution", min: 8, max: 256, step: 1 }, onChange);
+  bind(shapeFolders.leaf, morphParams, "leafRadius", { label: "Radius", min: 0.1, max: 3, step: 0.05 }, onChange);
+  bind(shapeFolders.leaf, morphParams, "leafWidthScale", { label: "WidthScale", min: 0.1, max: 2, step: 0.05 }, onChange);
+  bind(shapeFolders.leaf, morphParams, "leafHeightScale", { label: "HeightScale", min: 0.2, max: 3, step: 0.05 }, onChange);
+  bind(shapeFolders.leaf, morphParams, "leafExponent", { label: "Exponent", min: 0.1, max: 5, step: 0.05 }, onChange);
+  bind(shapeFolders.leaf, morphParams, "leafAsymmetry", { label: "Asymmetry", min: -0.8, max: 0.8, step: 0.01 }, onChange);
+  bind(shapeFolders.leaf, morphParams, "leafTopPinch", { label: "TopPinch", min: 0, max: 0.9, step: 0.01 }, onChange);
+  bind(shapeFolders.leaf, morphParams, "leafBottomPinch", { label: "BottomPinch", min: 0, max: 0.9, step: 0.01 }, onChange);
+  bind(shapeFolders.leaf, morphParams, "leafSkew", { label: "Skew", min: -1, max: 1, step: 0.01 }, onChange);
+  bind(shapeFolders.leaf, morphParams, "leafBulge", { label: "Bulge", min: 0.2, max: 0.8, step: 0.01 }, onChange);
+  bind(shapeFolders.leaf, morphParams, "leafFoldDepth", { label: "Fold", min: 0, max: 1, step: 0.01 }, onChange);
+  bind(shapeFolders.leaf, morphParams, "leafFoldPower", { label: "Fold curve", min: 0.3, max: 2.5, step: 0.05 }, onChange);
+  bind(shapeFolders.leaf, morphParams, "leafResolution", { label: "Resolution", min: 8, max: 256, step: 1 }, onChange);
 
   shapeFolders.lsystem = folder.addFolder({ title: "L-system organism", expanded: true });
   bind(
     shapeFolders.lsystem,
     morphParams,
     "lsystemPreset",
-    { label: "grammar", options: LSYSTEM_PRESET_OPTIONS },
+    { label: "Grammar", options: LSYSTEM_PRESET_OPTIONS },
     (ev) => {
       syncShapeFolders();
       onChange?.(ev);
@@ -539,70 +550,70 @@ export async function setupMorphUI(
     shapeFolders.lsystem,
     morphParams,
     "lsystemIterations",
-    { label: "iterations", min: 1, max: 20, step: 1 },
+    { label: "Iterations", min: 1, max: 20, step: 1 },
     onChange
   );
   shapeFolders.lsystemSegments = bind(
     shapeFolders.lsystem,
     morphParams,
     "lsystemSegments",
-    { label: "segments/step", min: 1, max: 6, step: 1 },
+    { label: "Segments/step", min: 1, max: 6, step: 1 },
     onChange
   );
   bind(
     shapeFolders.lsystem,
     morphParams,
     "lsystemAngle",
-    { label: "angle° (0=auto)", min: 0, max: 90, step: 0.5 },
+    { label: "Angle° (0=auto)", min: 0, max: 90, step: 0.5 },
     onChange
   );
   bind(
     shapeFolders.lsystem,
     morphParams,
     "lsystemStep",
-    { label: "step", min: 0.05, max: 1.2, step: 0.01 },
+    { label: "Step", min: 0.05, max: 1.2, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.lsystem,
     morphParams,
     "lsystemTubeRadius",
-    { label: "tube radius", min: 0.01, max: 0.2, step: 0.005 },
+    { label: "Tube radius", min: 0.01, max: 0.2, step: 0.005 },
     onChange
   );
   bind(
     shapeFolders.lsystem,
     morphParams,
     "lsystemBranchTaper",
-    { label: "branch taper", min: 0.4, max: 1, step: 0.01 },
+    { label: "Branch taper", min: 0.4, max: 1, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.lsystem,
     morphParams,
     "lsystemTaper",
-    { label: "radius taper (!)", min: 0.5, max: 0.99, step: 0.01 },
+    { label: "Radius taper (!)", min: 0.5, max: 0.99, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.lsystem,
     morphParams,
     "lsystemLengthDecay",
-    { label: "length decay", min: 0.7, max: 1, step: 0.01 },
+    { label: "Length decay", min: 0.7, max: 1, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.lsystem,
     morphParams,
     "lsystemRadialSegments",
-    { label: "radial segs", min: 3, max: 16, step: 1 },
+    { label: "Radial segs", min: 3, max: 16, step: 1 },
     onChange
   );
   bind(
     shapeFolders.lsystem,
     morphParams,
     "lsystemTubularDetail",
-    { label: "tube detail", min: 1, max: 6, step: 1 },
+    { label: "Tube detail", min: 1, max: 6, step: 1 },
     onChange
   );
 
@@ -611,119 +622,119 @@ export async function setupMorphUI(
     shapeFolders.dla,
     morphParams,
     "dlaParticleCount",
-    { label: "particles", min: 50, max: 8000, step: 50 },
+    { label: "Particles", min: 50, max: 8000, step: 50 },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaGridSize",
-    { label: "grid size", min: 32, max: 128, step: 4 },
+    { label: "Grid size", min: 32, max: 128, step: 4 },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaSeed",
-    { label: "seed", min: 0, max: 99999, step: 1 },
+    { label: "Seed", min: 0, max: 99999, step: 1 },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaSeedMode",
-    { label: "seed structure", options: DLA_SEED_MODE_OPTIONS },
+    { label: "Seed structure", options: DLA_SEED_MODE_OPTIONS },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaLaunchMode",
-    { label: "launch", options: DLA_LAUNCH_MODE_OPTIONS },
+    { label: "Launch", options: DLA_LAUNCH_MODE_OPTIONS },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaConnectivity",
-    { label: "neighbors", options: DLA_CONNECTIVITY_OPTIONS },
+    { label: "Neighbors", options: DLA_CONNECTIVITY_OPTIONS },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaStickiness",
-    { label: "stickiness", min: 0.01, max: 1, step: 0.01 },
+    { label: "Stickiness", min: 0.01, max: 1, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaMinNeighbors",
-    { label: "min neighbors", min: 1, max: 8, step: 1 },
+    { label: "Min neighbors", min: 1, max: 8, step: 1 },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaHitsRequired",
-    { label: "hits to stick", min: 1, max: 40, step: 1 },
+    { label: "Hits to stick", min: 1, max: 40, step: 1 },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaUpBias",
-    { label: "up bias", min: -1, max: 1, step: 0.05 },
+    { label: "Up bias", min: -1, max: 1, step: 0.05 },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaOutwardBias",
-    { label: "outward bias", min: -1, max: 1, step: 0.05 },
+    { label: "Outward bias", min: -1, max: 1, step: 0.05 },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaNoiseBias",
-    { label: "noise flow", min: 0, max: 1, step: 0.05 },
+    { label: "Noise flow", min: 0, max: 1, step: 0.05 },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaNoiseScale",
-    { label: "noise scale", min: 0.02, max: 2, step: 0.01 },
+    { label: "Noise scale", min: 0.02, max: 2, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaParticleRadius",
-    { label: "blob radius", min: 0.3, max: 1.4, step: 0.05 },
+    { label: "Blob radius", min: 0.3, max: 1.4, step: 0.05 },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaElementShape",
-    { label: "element", options: DLA_ELEMENT_SHAPE_OPTIONS },
+    { label: "Element", options: DLA_ELEMENT_SHAPE_OPTIONS },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaOrientRandom",
-    { label: "orient random", min: 0, max: 1, step: 0.05 },
+    { label: "Orient random", min: 0, max: 1, step: 0.05 },
     onChange
   );
   bind(
     shapeFolders.dla,
     morphParams,
     "dlaMeshDetail",
-    { label: "mesh detail", min: 0, max: 2, step: 1 },
+    { label: "Mesh detail", min: 0, max: 2, step: 1 },
     onChange
   );
 
@@ -737,7 +748,7 @@ export async function setupMorphUI(
     shapeFolders.lenia,
     morphParams,
     "leniaPreset",
-    { label: "species", options: LENIA_PRESET_OPTIONS },
+    { label: "Species", options: LENIA_PRESET_OPTIONS },
     async () => {
       hatchLenia(morphParams);
       syncLeniaRingVisibility();
@@ -748,14 +759,14 @@ export async function setupMorphUI(
     shapeFolders.lenia,
     morphParams,
     "leniaStatus",
-    { label: "status", readonly: true },
+    { label: "Status", readonly: true },
     null
   );
   bind(
     shapeFolders.lenia,
     morphParams,
     "leniaAlive",
-    { label: "alive" },
+    { label: "Alive" },
     async () => {
       if (morphParams.leniaAlive) {
         morphSystem.resumeLeniaLife?.();
@@ -769,7 +780,7 @@ export async function setupMorphUI(
     shapeFolders.lenia,
     morphParams,
     "leniaGridSize",
-    { label: "grid", min: 64, max: 256, step: 64 },
+    { label: "Grid", min: 64, max: 256, step: 64 },
     onChange
   );
   bind(
@@ -804,7 +815,7 @@ export async function setupMorphUI(
     shapeFolders.lenia,
     morphParams,
     "leniaRingCount",
-    { label: "rings", min: 1, max: 4, step: 1 },
+    { label: "Rings", min: 1, max: 4, step: 1 },
     async () => {
       syncLeniaRingVisibility();
       await onChange?.();
@@ -832,21 +843,21 @@ export async function setupMorphUI(
     shapeFolders.lenia,
     morphParams,
     "leniaThreshold",
-    { label: "mesh threshold", min: 0.01, max: 0.4, step: 0.01 },
+    { label: "Mesh threshold", min: 0.01, max: 0.4, step: 0.01 },
     onChange
   );
   bind(
     shapeFolders.lenia,
     morphParams,
     "leniaThickness",
-    { label: "thickness", min: 0.05, max: 1.5, step: 0.05 },
+    { label: "Thickness", min: 0.05, max: 1.5, step: 0.05 },
     onChange
   );
   bind(
     shapeFolders.lenia,
     morphParams,
     "leniaSpeed",
-    { label: "speed", min: 0.1, max: 4, step: 0.1 },
+    { label: "Speed", min: 0.1, max: 4, step: 0.1 },
     onChange
   );
   shapeFolders.lenia.addButton({ title: "Hatch" }).on("click", async () => {
@@ -866,14 +877,14 @@ export async function setupMorphUI(
     expanded: true,
   });
   const mssg = shapeFolders.mssg;
-  bind(mssg, MSSG_CREDIT, "method", { label: "method", readonly: true }, null);
-  bind(mssg, morphParams, "mssgPreset", { label: "skeleton", options: MSSG_PRESET_OPTIONS }, onChange);
-  bind(mssg, morphParams, "mssgCells", { label: "cells / count", min: 1, max: 4, step: 1 }, onChange);
+  bind(mssg, MSSG_CREDIT, "method", { label: "Method", readonly: true }, null);
+  bind(mssg, morphParams, "mssgPreset", { label: "Skeleton", options: MSSG_PRESET_OPTIONS }, onChange);
+  bind(mssg, morphParams, "mssgCells", { label: "Cells / count", min: 1, max: 4, step: 1 }, onChange);
   bind(
     mssg,
     morphParams,
     "mssgMode",
-    { label: "surface", options: MSSG_MODE_OPTIONS },
+    { label: "Surface", options: MSSG_MODE_OPTIONS },
     async () => {
       syncShapeFolders();
       await onChange?.();
@@ -883,64 +894,64 @@ export async function setupMorphUI(
     mssg,
     morphParams,
     "mssgDomain",
-    { label: "domain", options: MSSG_DOMAIN_OPTIONS },
+    { label: "Domain", options: MSSG_DOMAIN_OPTIONS },
     onChange
   );
-  bind(mssg, morphParams, "mssgIso", { label: "iso τ", min: -0.6, max: 0.6, step: 0.005 }, onChange);
+  bind(mssg, morphParams, "mssgIso", { label: "Iso τ", min: -0.6, max: 0.6, step: 0.005 }, onChange);
   bind(mssg, morphParams, "mssgWeight", { label: "B weight", min: 0.5, max: 2, step: 0.01 }, onChange);
-  bind(mssg, morphParams, "mssgNormalize", { label: "normalized field" }, onChange);
+  bind(mssg, morphParams, "mssgNormalize", { label: "Normalized field" }, onChange);
   shapeFolders.mssgThickness = bind(
     mssg,
     morphParams,
     "mssgThickness",
-    { label: "shell thickness", min: 0.01, max: 0.4, step: 0.005 },
+    { label: "Shell thickness", min: 0.01, max: 0.4, step: 0.005 },
     onChange
   );
-  bind(mssg, morphParams, "mssgResolution", { label: "resolution", min: 16, max: 96, step: 4 }, onChange);
-  bind(mssg, morphParams, "mssgSigma", { label: "field smoothing", min: 0, max: 3, step: 0.05 }, onChange);
-  bind(mssg, morphParams, "mssgSmooth", { label: "mesh smoothing", min: 0, max: 4, step: 1 }, onChange);
-  bind(mssg, morphParams, "mssgShowSkeleton", { label: "show skeleton" }, null);
-  bind(mssg, morphParams, "mssgStatus", { label: "status", readonly: true }, null);
+  bind(mssg, morphParams, "mssgResolution", { label: "Resolution", min: 16, max: 96, step: 4 }, onChange);
+  bind(mssg, morphParams, "mssgSigma", { label: "Field smoothing", min: 0, max: 3, step: 0.05 }, onChange);
+  bind(mssg, morphParams, "mssgSmooth", { label: "Mesh smoothing", min: 0, max: 4, step: 1 }, onChange);
+  bind(mssg, morphParams, "mssgShowSkeleton", { label: "Show skeleton" }, null);
+  bind(mssg, morphParams, "mssgStatus", { label: "Status", readonly: true }, null);
 
   const mssgMotion = mssg.addFolder({ title: "Skeleton motion", expanded: true });
-  bind(mssgMotion, morphParams, "mssgShift", { label: "shift B", min: -0.5, max: 0.5, step: 0.005 }, onChange);
-  bind(mssgMotion, morphParams, "mssgRotate", { label: "rotate B", min: -Math.PI, max: Math.PI, step: 0.01 }, onChange);
-  bind(mssgMotion, morphParams, "mssgTwist", { label: "twist", min: -Math.PI * 2, max: Math.PI * 2, step: 0.01 }, onChange);
-  bind(mssgMotion, morphParams, "mssgWaveAmp", { label: "counter-wave", min: 0, max: 0.25, step: 0.005 }, onChange);
-  bind(mssgMotion, morphParams, "mssgWaveFreq", { label: "wave freq", min: 0.25, max: 4, step: 0.05 }, onChange);
-  bind(mssgMotion, morphParams, "mssgWavePhase", { label: "wave phase", min: 0, max: Math.PI * 2, step: 0.01 }, onChange);
-  bind(mssgMotion, morphParams, "mssgNoiseAmp", { label: "drift", min: 0, max: 0.3, step: 0.005 }, onChange);
-  bind(mssgMotion, morphParams, "mssgNoiseScale", { label: "drift scale", min: 0.2, max: 4, step: 0.05 }, onChange);
-  bind(mssgMotion, morphParams, "mssgFlow", { label: "flow", min: 0, max: 3, step: 0.05 }, null);
-  bind(mssgMotion, morphParams, "mssgStill", { label: "still skeleton" }, onChange);
+  bind(mssgMotion, morphParams, "mssgShift", { label: "Shift B", min: -0.5, max: 0.5, step: 0.005 }, onChange);
+  bind(mssgMotion, morphParams, "mssgRotate", { label: "Rotate B", min: -Math.PI, max: Math.PI, step: 0.01 }, onChange);
+  bind(mssgMotion, morphParams, "mssgTwist", { label: "Twist", min: -Math.PI * 2, max: Math.PI * 2, step: 0.01 }, onChange);
+  bind(mssgMotion, morphParams, "mssgWaveAmp", { label: "Counter-wave", min: 0, max: 0.25, step: 0.005 }, onChange);
+  bind(mssgMotion, morphParams, "mssgWaveFreq", { label: "Wave freq", min: 0.25, max: 4, step: 0.05 }, onChange);
+  bind(mssgMotion, morphParams, "mssgWavePhase", { label: "Wave phase", min: 0, max: Math.PI * 2, step: 0.01 }, onChange);
+  bind(mssgMotion, morphParams, "mssgNoiseAmp", { label: "Drift", min: 0, max: 0.3, step: 0.005 }, onChange);
+  bind(mssgMotion, morphParams, "mssgNoiseScale", { label: "Drift scale", min: 0.2, max: 4, step: 0.05 }, onChange);
+  bind(mssgMotion, morphParams, "mssgFlow", { label: "Flow", min: 0, max: 3, step: 0.05 }, null);
+  bind(mssgMotion, morphParams, "mssgStill", { label: "Still skeleton" }, onChange);
 
   shapeFolders.ribs = folder.addFolder({
     title: "Rib layout",
     expanded: true,
   });
   const ribs = shapeFolders.ribs;
-  bind(ribs, RIBS_CREDIT_FIELD, "method", { label: "method", readonly: true }, null);
-  bind(ribs, morphParams, "ribsHost", { label: "host", options: RIBS_HOST_OPTIONS }, onChange);
-  bind(ribs, morphParams, "ribsMode", { label: "display", options: RIBS_MODE_OPTIONS }, onChange);
-  bind(ribs, morphParams, "ribsResolution", { label: "resolution", min: 16, max: 96, step: 4 }, onChange);
-  bind(ribs, morphParams, "ribsIsoSpacing", { label: "iso spacing", min: 0.04, max: 0.4, step: 0.005 }, onChange);
-  bind(ribs, morphParams, "ribsAgents", { label: "agents / support", min: 4, max: 48, step: 1 }, onChange);
-  bind(ribs, morphParams, "ribsWidth", { label: "rib width", min: 0.004, max: 0.08, step: 0.001 }, onChange);
-  bind(ribs, morphParams, "ribsShowIso", { label: "isocurves" }, onChange);
-  bind(ribs, morphParams, "ribsShowAgents", { label: "agent curves" }, onChange);
-  bind(ribs, morphParams, "ribsShowSeams", { label: "seams" }, onChange);
-  bind(ribs, morphParams, "ribsShowHost", { label: "show host" }, onChange);
-  bind(ribs, morphParams, "ribsShowNetwork", { label: "show network" }, null);
-  bind(ribs, morphParams, "ribsPlaceNodes", { label: "click to place nodes" }, null);
-  bind(ribs, morphParams, "ribsColor", { label: "tube color" }, onChange);
-  bind(ribs, morphParams, "ribsUseInstances", { label: "use scene instances" }, onChange);
-  bind(ribs, morphParams, "ribsStatus", { label: "status", readonly: true }, null);
+  bind(ribs, RIBS_CREDIT_FIELD, "method", { label: "Method", readonly: true }, null);
+  bind(ribs, morphParams, "ribsHost", { label: "Host", options: RIBS_HOST_OPTIONS }, onChange);
+  bind(ribs, morphParams, "ribsMode", { label: "Display", options: RIBS_MODE_OPTIONS }, onChange);
+  bind(ribs, morphParams, "ribsResolution", { label: "Resolution", min: 16, max: 96, step: 4 }, onChange);
+  bind(ribs, morphParams, "ribsIsoSpacing", { label: "Iso spacing", min: 0.04, max: 0.4, step: 0.005 }, onChange);
+  bind(ribs, morphParams, "ribsAgents", { label: "Agents / support", min: 4, max: 48, step: 1 }, onChange);
+  bind(ribs, morphParams, "ribsWidth", { label: "Rib width", min: 0.004, max: 0.08, step: 0.001 }, onChange);
+  bind(ribs, morphParams, "ribsShowIso", { label: "Isocurves" }, onChange);
+  bind(ribs, morphParams, "ribsShowAgents", { label: "Agent curves" }, onChange);
+  bind(ribs, morphParams, "ribsShowSeams", { label: "Seams" }, onChange);
+  bind(ribs, morphParams, "ribsShowHost", { label: "Show host" }, onChange);
+  bind(ribs, morphParams, "ribsShowNetwork", { label: "Show network" }, null);
+  bind(ribs, morphParams, "ribsPlaceNodes", { label: "Click to place nodes" }, null);
+  bind(ribs, morphParams, "ribsColor", { label: "Tube color" }, onChange);
+  bind(ribs, morphParams, "ribsUseInstances", { label: "Use scene instances" }, onChange);
+  bind(ribs, morphParams, "ribsStatus", { label: "Status", readonly: true }, null);
   ribs.addButton({ title: "Reset nodes" }).on("click", async () => {
     resetRibNodes(morphParams);
     await onChange?.();
   });
 
-  const rotFolder = folder.addFolder({ title: "Rotation", expanded: true });
+  const rotFolder = folder.addFolder({ title: "Transform", expanded: true });
 
   const modelRotation = {
     euler: {
@@ -958,7 +969,7 @@ export async function setupMorphUI(
   }
 
   const rotationInput = rotFolder.addBinding(modelRotation, "euler", {
-    label: "model",
+    label: "Rotation",
     view: "rotation",
     rotationMode: "euler",
     order: "XYZ",
@@ -973,7 +984,7 @@ export async function setupMorphUI(
     onChange?.();
   });
 
-  const sceneFolder = folder.addFolder({ title: "Scene", expanded: true });
+  const sceneFolder = folder.addFolder({ title: "Scene", expanded: false });
   let instanceInput = null;
   let layoutInput = null;
   let countInput = null;
@@ -1016,7 +1027,7 @@ export async function setupMorphUI(
       sceneState.activeId = sceneState.instances[0].id;
     }
     instanceInput = sceneFolder.addBinding(sceneState, "activeId", {
-      label: "active",
+      label: "Active",
       options,
     });
     instanceInput.on("change", () => {
@@ -1026,7 +1037,7 @@ export async function setupMorphUI(
     syncSceneControls();
   }
 
-  sceneFolder.addBinding(sceneState, "enabled", { label: "enabled" }).on("change", async () => {
+  sceneFolder.addBinding(sceneState, "enabled", { label: "Enabled" }).on("change", async () => {
     if (sceneState.enabled && sceneState.mode === "compose") {
       morphSystem.ensureComposeInstances?.();
       rebuildInstanceInput();
@@ -1035,7 +1046,7 @@ export async function setupMorphUI(
     await onChange?.();
   });
   sceneFolder.addBinding(sceneState, "mode", {
-    label: "mode",
+    label: "Mode",
     options: { copies: "array", compose: "compose" },
   }).on("change", async () => {
     if (sceneState.enabled && sceneState.mode === "compose") {
@@ -1045,7 +1056,7 @@ export async function setupMorphUI(
     syncSceneControls();
     await onChange?.();
   });
-  moveInput = sceneFolder.addBinding(moveToggle, "move", { label: "move" });
+  moveInput = sceneFolder.addBinding(moveToggle, "move", { label: "Move" });
   moveInput.on("change", () => {
     morphSystem.setMoveEnabled?.(moveToggle.move);
   });
@@ -1058,35 +1069,35 @@ export async function setupMorphUI(
     sceneFolder,
     sceneState,
     "layout",
-    { label: "layout", options: { line: "line", circle: "circle", torus: "torus" } },
+    { label: "Layout", options: { line: "line", circle: "circle", torus: "torus" } },
     onChange
   );
   countInput = bind(
     sceneFolder,
     sceneState,
     "count",
-    { label: "count", min: 1, max: 36, step: 1 },
+    { label: "Count", min: 1, max: 36, step: 1 },
     onChange
   );
   proximityInput = bind(
     sceneFolder,
     sceneState,
     "proximity",
-    { label: "proximity", min: 0.05, max: 8, step: 0.05 },
+    { label: "Proximity", min: 0.05, max: 8, step: 0.05 },
     onChange
   );
   rangeInput = bind(
     sceneFolder,
     sceneState,
     "range",
-    { label: "range", min: 0.1, max: 20, step: 0.05 },
+    { label: "Range", min: 0.1, max: 20, step: 0.05 },
     onChange
   );
   scaleInput = bind(
     sceneFolder,
     sceneState,
     "scale",
-    { label: "scale", min: 0.2, max: 3, step: 0.05 },
+    { label: "Scale", min: 0.2, max: 3, step: 0.05 },
     onChange
   );
   addInstanceButton = sceneFolder.addButton({ title: "Add organism" });
@@ -1122,17 +1133,17 @@ export async function setupMorphUI(
     syncingSceneUi = false;
   });
 
-  bind(folder, morphParams, "side", { label: "side", options: SIDE_OPTIONS }, onChange);
-  bind(folder, morphParams, "color", { label: "color" }, onChange);
+  bind(materialRoot, morphParams, "side", { label: "Side", options: SIDE_OPTIONS }, onChange);
+  bind(materialRoot, morphParams, "color", { label: "Color" }, onChange);
 
-  const textureFolder = folder.addFolder({ title: "Texture", expanded: true });
+  const textureFolder = materialRoot.addFolder({ title: "Texture", expanded: true });
 
   const glassFolder = textureFolder.addFolder({ title: "Material texture", expanded: false });
   const glassBindings = [];
   let syncGlassFolder = null;
 
   const glassEnabledInput = glassFolder.addBinding(morphParams, "glassEnabled", {
-    label: "material texture",
+    label: "Material texture",
   });
   glassEnabledInput.on("change", () => {
     if (morphParams.glassEnabled) {
@@ -1147,7 +1158,7 @@ export async function setupMorphUI(
       glassFolder,
       morphParams,
       "glassMetalness",
-      { label: "metalness", min: 0, max: 1, step: 0.01 },
+      { label: "Metalness", min: 0, max: 1, step: 0.01 },
       onChange
     )
   );
@@ -1156,7 +1167,7 @@ export async function setupMorphUI(
       glassFolder,
       morphParams,
       "glassRoughness",
-      { label: "roughness", min: 0, max: 1, step: 0.01 },
+      { label: "Roughness", min: 0, max: 1, step: 0.01 },
       onChange
     )
   );
@@ -1165,7 +1176,7 @@ export async function setupMorphUI(
       glassFolder,
       morphParams,
       "glassTransmission",
-      { label: "transmission", min: 0, max: 1, step: 0.01 },
+      { label: "Transmission", min: 0, max: 1, step: 0.01 },
       onChange
     )
   );
@@ -1174,7 +1185,7 @@ export async function setupMorphUI(
       glassFolder,
       morphParams,
       "glassIor",
-      { label: "index of reflection", min: 1, max: 2.33, step: 0.01 },
+      { label: "Index of reflection", min: 1, max: 2.33, step: 0.01 },
       onChange
     )
   );
@@ -1183,7 +1194,7 @@ export async function setupMorphUI(
       glassFolder,
       morphParams,
       "glassThickness",
-      { label: "thickness", min: 0, max: 5, step: 0.1 },
+      { label: "Thickness", min: 0, max: 5, step: 0.1 },
       onChange
     )
   );
@@ -1192,7 +1203,7 @@ export async function setupMorphUI(
       glassFolder,
       morphParams,
       "glassEnvMapIntensity",
-      { label: "env intensity", min: 0, max: 3, step: 0.1 },
+      { label: "Env intensity", min: 0, max: 3, step: 0.1 },
       onChange
     )
   );
@@ -1201,7 +1212,7 @@ export async function setupMorphUI(
       glassFolder,
       morphParams,
       "glassClearcoat",
-      { label: "clearcoat", min: 0, max: 1, step: 0.01 },
+      { label: "Clearcoat", min: 0, max: 1, step: 0.01 },
       onChange
     )
   );
@@ -1210,7 +1221,7 @@ export async function setupMorphUI(
       glassFolder,
       morphParams,
       "glassClearcoatRoughness",
-      { label: "clearcoat rough", min: 0, max: 1, step: 0.01 },
+      { label: "Clearcoat rough", min: 0, max: 1, step: 0.01 },
       onChange
     )
   );
@@ -1219,7 +1230,7 @@ export async function setupMorphUI(
       glassFolder,
       morphParams,
       "glassNormalScale",
-      { label: "normal scale", min: 0, max: 5, step: 0.01 },
+      { label: "Normal scale", min: 0, max: 5, step: 0.01 },
       onChange
     )
   );
@@ -1228,7 +1239,7 @@ export async function setupMorphUI(
       glassFolder,
       morphParams,
       "glassClearcoatNormalScale",
-      { label: "coat normal", min: 0, max: 5, step: 0.01 },
+      { label: "Coat normal", min: 0, max: 5, step: 0.01 },
       onChange
     )
   );
@@ -1237,7 +1248,7 @@ export async function setupMorphUI(
       glassFolder,
       morphParams,
       "glassNormalRepeat",
-      { label: "normal repeat", min: 1, max: 8, step: 1 },
+      { label: "Normal repeat", min: 1, max: 8, step: 1 },
       onChange
     )
   );
@@ -1262,7 +1273,7 @@ export async function setupMorphUI(
       modelTexFolder,
       morphParams,
       "modelUseOriginalTexture",
-      { label: "original texture" },
+      { label: "Original texture" },
       () => {
         morphSystem.preferTexturedModelView();
         syncModelTextureFolder();
@@ -1276,7 +1287,7 @@ export async function setupMorphUI(
       modelTexFolder,
       morphParams,
       "modelTextureIntensity",
-      { label: "surface mix", min: 0, max: 1, step: 0.01 },
+      { label: "Surface mix", min: 0, max: 1, step: 0.01 },
       () => {
         morphSystem.applyMaterial();
         onChange?.();
@@ -1284,7 +1295,7 @@ export async function setupMorphUI(
     )
   );
   const modelTexLabelsBinding = modelTexFolder.addBinding(modelTexInfo, "labels", {
-    label: "materials",
+    label: "Materials",
     readonly: true,
   });
   modelTexBindings.push(modelTexLabelsBinding);
@@ -1316,6 +1327,8 @@ export async function setupMorphUI(
   });
   const customTexBindings = [];
   let customTexFileBinding = null;
+  let customTexRepeat = null;
+  let customTexOffset = null;
 
   customTexFolder.addButton({ title: "Load image…" }).on("click", async () => {
     try {
@@ -1343,7 +1356,7 @@ export async function setupMorphUI(
   });
 
   customTexFileBinding = customTexFolder.addBinding(morphParams, "customTextureFileName", {
-    label: "file",
+    label: "File",
     readonly: true,
   });
 
@@ -1352,7 +1365,7 @@ export async function setupMorphUI(
       customTexFolder,
       morphParams,
       "customTextureIntensity",
-      { label: "surface mix", min: 0, max: 1, step: 0.01 },
+      { label: "Surface mix", min: 0, max: 1, step: 0.01 },
       () => {
         morphSystem.refreshCustomTexture();
         onChange?.();
@@ -1364,67 +1377,49 @@ export async function setupMorphUI(
       customTexFolder,
       morphParams,
       "customTextureRole",
-      { label: "role", options: CUSTOM_TEXTURE_ROLE_OPTIONS },
+      { label: "Role", options: CUSTOM_TEXTURE_ROLE_OPTIONS },
       () => {
         morphSystem.refreshCustomTexture();
         onChange?.();
       }
     )
   );
-  customTexBindings.push(
-    bind(
-      customTexFolder,
-      morphParams,
-      "customTextureRepeatU",
-      { label: "repeat U", min: 0.01, max: 32, step: 0.01 },
-      () => {
-        morphSystem.refreshCustomTexture();
-        onChange?.();
-      }
-    )
+  customTexRepeat = bindPoint2(
+    customTexFolder,
+    morphParams,
+    { x: "customTextureRepeatU", y: "customTextureRepeatV" },
+    {
+      label: "Repeat",
+      x: { min: 0.01, max: 32, step: 0.01 },
+      y: { min: 0.01, max: 32, step: 0.01 },
+    },
+    () => {
+      morphSystem.refreshCustomTexture();
+      onChange?.();
+    }
   );
-  customTexBindings.push(
-    bind(
-      customTexFolder,
-      morphParams,
-      "customTextureRepeatV",
-      { label: "repeat V", min: 0.01, max: 32, step: 0.01 },
-      () => {
-        morphSystem.refreshCustomTexture();
-        onChange?.();
-      }
-    )
+  customTexBindings.push(customTexRepeat.binding);
+  customTexOffset = bindPoint2(
+    customTexFolder,
+    morphParams,
+    { x: "customTextureOffsetU", y: "customTextureOffsetV" },
+    {
+      label: "Offset",
+      x: { min: -1, max: 1, step: 0.01 },
+      y: { min: -1, max: 1, step: 0.01 },
+    },
+    () => {
+      morphSystem.refreshCustomTexture();
+      onChange?.();
+    }
   );
-  customTexBindings.push(
-    bind(
-      customTexFolder,
-      morphParams,
-      "customTextureOffsetU",
-      { label: "offset U", min: -1, max: 1, step: 0.01 },
-      () => {
-        morphSystem.refreshCustomTexture();
-        onChange?.();
-      }
-    )
-  );
-  customTexBindings.push(
-    bind(
-      customTexFolder,
-      morphParams,
-      "customTextureOffsetV",
-      { label: "offset V", min: -1, max: 1, step: 0.01 },
-      () => {
-        morphSystem.refreshCustomTexture();
-        onChange?.();
-      }
-    )
-  );
+  customTexBindings.push(customTexOffset.binding);
   customTexBindings.push(
     bind(
       customTexFolder,
       morphParams,
       "customTextureRotation",
-      { label: "rotation °", min: 0, max: 360, step: 1 },
+      { label: "Rotation °", min: 0, max: 360, step: 1 },
       () => {
         morphSystem.refreshCustomTexture();
         onChange?.();
@@ -1436,7 +1431,7 @@ export async function setupMorphUI(
       customTexFolder,
       morphParams,
       "customTextureWrap",
-      { label: "wrap", options: TEXTURE_WRAP_OPTIONS },
+      { label: "Wrap", options: TEXTURE_WRAP_OPTIONS },
       () => {
         morphSystem.refreshCustomTexture();
         onChange?.();
@@ -1453,54 +1448,54 @@ export async function setupMorphUI(
   };
   syncCustomTexFolder();
 
-  const noiseFolder = folder.addFolder({ title: "Noise deformation", expanded: true });
-  bind(noiseFolder, morphParams, "noiseEnabled", { label: "enabled" }, onChange);
+  const noiseFolder = deformRoot.addFolder({ title: "Noise deformation", expanded: true });
+  bind(noiseFolder, morphParams, "noiseEnabled", { label: "Enabled" }, onChange);
   noiseTargetInput = bind(
     noiseFolder,
     morphParams,
     "noiseTarget",
-    { label: "target", options: NOISE_TARGET_OPTIONS },
+    { label: "Target", options: NOISE_TARGET_OPTIONS },
     onChange
   );
   bind(
     noiseFolder,
     morphParams,
     "noiseAmplitude",
-    { label: "amplitude", min: 0, max: 1, step: 0.01 },
+    { label: "Amplitude", min: 0, max: 1, step: 0.01 },
     onChange
   );
   bind(
     noiseFolder,
     morphParams,
     "noiseScale",
-    { label: "frequency", min: 0.1, max: 5, step: 0.05 },
+    { label: "Frequency", min: 0.1, max: 5, step: 0.05 },
     onChange
   );
-  bind(noiseFolder, morphParams, "noiseSeed", { label: "seed", min: 0, max: 9999, step: 1 }, onChange);
-  bind(noiseFolder, morphParams, "noiseOctaves", { label: "octaves", min: 1, max: 5, step: 1 }, onChange);
+  bind(noiseFolder, morphParams, "noiseSeed", { label: "Seed", min: 0, max: 9999, step: 1 }, onChange);
+  bind(noiseFolder, morphParams, "noiseOctaves", { label: "Octaves", min: 1, max: 5, step: 1 }, onChange);
   bind(
     noiseFolder,
     morphParams,
     "noiseMorphSpeed",
-    { label: "morph speed", min: 0.5, max: 10, step: 0.1 },
+    { label: "Morph speed", min: 0.5, max: 10, step: 0.1 },
     onChange
   );
-  bind(noiseFolder, morphParams, "animateNoise", { label: "animate freq" }, onChange);
+  bind(noiseFolder, morphParams, "animateNoise", { label: "Animate freq" }, onChange);
 
   const modFolder = noiseFolder.addFolder({ title: "Frequency LFO", expanded: false });
-  bind(modFolder, morphParams, "noiseScaleModEnabled", { label: "enabled" }, onChange);
+  bind(modFolder, morphParams, "noiseScaleModEnabled", { label: "Enabled" }, onChange);
   bind(
     modFolder,
     morphParams,
     "noiseScaleModRate",
-    { label: "rate Hz", min: 0.01, max: 2, step: 0.01 },
+    { label: "Rate Hz", min: 0.01, max: 2, step: 0.01 },
     onChange
   );
   bind(
     modFolder,
     morphParams,
     "noiseScaleModAmount",
-    { label: "depth", min: 0, max: 2, step: 0.05 },
+    { label: "Depth", min: 0, max: 2, step: 0.05 },
     onChange
   );
 
@@ -1549,6 +1544,8 @@ export async function setupMorphUI(
     rebuildInstanceInput();
     syncGlassFolder();
     syncCustomTexFolder();
+    customTexRepeat?.sync();
+    customTexOffset?.sync();
     syncModelTextureFolder();
     syncRotationBinding();
     refreshPane?.();
@@ -1634,6 +1631,9 @@ export async function setupMorphUI(
       syncSceneControls();
       rebuildInstanceInput();
       syncGlassFolder();
+      syncCustomTexFolder();
+      customTexRepeat?.sync();
+      customTexOffset?.sync();
       syncModelTextureFolder();
       syncRotationBinding();
       syncOrganismDirty();

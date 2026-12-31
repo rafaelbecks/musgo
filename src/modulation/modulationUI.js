@@ -120,7 +120,7 @@ export function setupModulationUI(parentFolder, { pane } = {}) {
     });
 
     modFolder
-      .addBinding(data, "enabled", { label: "enabled" })
+      .addBinding(data, "enabled", { label: "Enabled" })
       .on("change", (ev) => {
         modulationSystem.updateModulator(modulator.id, { enabled: ev.value });
         syncOrganismDirty();
@@ -131,7 +131,7 @@ export function setupModulationUI(parentFolder, { pane } = {}) {
       waveformOptions[waveformNames[shape]] = shape;
     }
     modFolder
-      .addBinding(data, "shape", { options: waveformOptions, label: "waveform" })
+      .addBinding(data, "shape", { options: waveformOptions, label: "Waveform" })
       .on("change", (ev) => {
         modulationSystem.updateModulator(modulator.id, { shape: ev.value });
         renderModulators();
@@ -142,7 +142,7 @@ export function setupModulationUI(parentFolder, { pane } = {}) {
     modFolder
       .addBinding(data, "targetCategory", {
         options: categoryOptions,
-        label: "category",
+        label: "Category",
       })
       .on("change", (ev) => {
         modulationSystem.updateModulator(modulator.id, {
@@ -158,7 +158,7 @@ export function setupModulationUI(parentFolder, { pane } = {}) {
       modFolder
         .addBinding(data, "targetConfigKey", {
           options: paramOptions,
-          label: "parameter",
+          label: "Parameter",
         })
         .on("change", (ev) => {
           modulationSystem.updateModulator(modulator.id, {
@@ -171,7 +171,7 @@ export function setupModulationUI(parentFolder, { pane } = {}) {
 
     modFolder
       .addBinding(data, "rate", {
-        label: "rate",
+        label: "Rate",
         min: 0.001,
         max: 0.6,
         step: 0.001,
@@ -183,7 +183,7 @@ export function setupModulationUI(parentFolder, { pane } = {}) {
 
     modFolder
       .addBinding(data, "depth", {
-        label: "depth",
+        label: "Depth",
         min: 0,
         max: 1,
         step: 0.01,
@@ -195,7 +195,7 @@ export function setupModulationUI(parentFolder, { pane } = {}) {
 
     modFolder
       .addBinding(data, "offset", {
-        label: "offset",
+        label: "Offset",
         min: -1,
         max: 1,
         step: 0.01,
@@ -210,7 +210,7 @@ export function setupModulationUI(parentFolder, { pane } = {}) {
     };
     modFolder.addBinding(waveformMonitorData, "values", {
       view: "waveform",
-      label: "monitor",
+      label: "Monitor",
       min: -1,
       max: 1,
       interval: 50,
@@ -224,7 +224,7 @@ export function setupModulationUI(parentFolder, { pane } = {}) {
           view: "cubicbezier",
           value: data.cubicBezier,
           expanded: true,
-          label: "cubic bezier",
+          label: "Cubic bezier",
           picker: "inline",
         })
         .on("change", (ev) => {
@@ -244,7 +244,7 @@ export function setupModulationUI(parentFolder, { pane } = {}) {
       if (param?.type === "checkbox") {
         thresholdBinding = modFolder
           .addBinding(data, "threshold", {
-            label: "threshold",
+            label: "Threshold",
             min: 0,
             max: 1,
             step: 0.01,

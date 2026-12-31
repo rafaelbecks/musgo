@@ -41,6 +41,12 @@ import { createTechnicalDrawingPanel } from "./ui/technicalDrawingPanel.js";
 import { modulationSystem } from "./modulation/modulationSystem.js";
 import { resolveModParam } from "./modulation/modulationTargets.js";
 import { fetchImportSource, isFetchableSrc } from "./musgoLink.js";
+import { createToolsRail } from "./ui/toolsRail.js";
+import { createViewportToolbar } from "./ui/viewportToolbar.js";
+import { createStatusBar } from "./ui/statusBar.js";
+import { createExternalSystemsModal } from "./ui/externalSystemsModal.js";
+import { createShortcutsModal } from "./ui/shortcutsModal.js";
+import { hasUnsavedOrganismChanges } from "./morphogenesis/organismState.js";
 
 export async function bootApp({
   pendingOrganismFile = null,
@@ -142,8 +148,12 @@ export async function bootApp({
     },
   });
 
+  const externalSystemsModal = createExternalSystemsModal();
+  const shortcutsModal = createShortcutsModal();
+
   const toolsPanel = createToolsPanel({
     container: document.getElementById("tools-scroll"),
+    midiContainer: externalSystemsModal.midiHost,
     morphSystem,
     sceneSystem,
     morphUiHooks,
@@ -162,6 +172,8 @@ export async function bootApp({
 
   await toolsPanel.ready;
   await toolsPanel.applyEnvironment();
+  const toolsRail = createToolsRail();
+  toolsRail.refresh();
 
   const examplesModal = createExamplesModal({
     showButton: false,
@@ -211,6 +223,9 @@ export async function bootApp({
 
   const fpsGraph = createFpsGraph(mount);
   const historyModal = createHistoryModal();
+  const statusBar = createStatusBar({
+    isDirty: () => hasUnsavedOrganismChanges(),
+  });
 
   let appMenu = null;
   let showcaseOn = false;
@@ -248,6 +263,8 @@ export async function bootApp({
       examples: () => examplesModal.open(),
       fotogrametrias: () => fotogrametriasModal.open(),
       about: () => helpModal.open(),
+      shortcuts: () => shortcutsModal.open(),
+      externalSystems: () => externalSystemsModal.open(),
       isShowcase: () => showcaseOn,
       isWireframe: () => params.wireframe,
       isTechnicalDrawing: () => technicalDrawing.isActive(),
@@ -283,9 +300,60 @@ export async function bootApp({
         syncOrganismDirty();
       },
       fps: () => fpsGraph.toggle(),
-      sculptToolbar: () => sculptToolbar.toggle(),
+      sculptToolbar: () => {
+        const next = !sculptToolbar.isVisible();
+        sculptToolbar.setVisible(next);
+        if (next && sculptToolbar.getTool() === "select") sculptToolbar.setTool("brush");
+        if (!next) sculptToolbar.setTool("select");
+        viewportToolbar?.refresh();
+      },
       experimental: () => setExperimental(!isExperimental()),
       outputWindow: () => outputWindow.toggle(),
+    },
+  });
+
+  const viewportToolbar = createViewportToolbar({
+    actions: {
+      isSculpting: () => sculptToolbar.isVisible() && sculptToolbar.isSculpting(),
+      isWireframe: () => params.wireframe,
+      isGrid: () => params.showGrid,
+      isAxes: () => params.showAxes,
+      select: () => {
+        sculptToolbar.setTool("select");
+        sculptToolbar.setVisible(false);
+        appMenu?.refresh();
+      },
+      sculpt: () => {
+        sculptToolbar.setVisible(true);
+        if (sculptToolbar.getTool() === "select") sculptToolbar.setTool("brush");
+        appMenu?.refresh();
+      },
+      wireframe: () => {
+        params.wireframe = !params.wireframe;
+        if (params.wireframe) {
+          if (morphParams.glassEnabled) morphParams.glassEnabled = false;
+          morphSystem.suspendModelTextureForWireframe();
+        } else {
+          morphSystem.restoreModelTextureAfterWireframe();
+        }
+        morphUiHooks.refreshViewer?.();
+        toolsPanel.refreshModelTexture?.();
+        morphSystem.applyMaterial();
+        syncOrganismDirty();
+        appMenu?.refresh();
+      },
+      grid: () => {
+        params.showGrid = !params.showGrid;
+        sceneSystem.rebuildGrid();
+        syncOrganismDirty();
+        appMenu?.refresh();
+      },
+      axes: () => {
+        params.showAxes = !params.showAxes;
+        sceneSystem.rebuildAxes();
+        syncOrganismDirty();
+        appMenu?.refresh();
+      },
     },
   });
 
@@ -454,6 +522,10 @@ export async function bootApp({
       } else {
         sceneSystem.render();
       }
+
+      statusBar.tick();
+      viewportToolbar.refresh();
+      toolsRail.refresh();
 
       restoreMorphMod?.();
       restoreViewerMod?.();

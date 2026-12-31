@@ -3,6 +3,7 @@
  */
 
 import { createMusgoLogo } from "../splash/musgoLogo.js";
+import { iconSvg } from "./icons.js";
 
 const APP_VERSION = "0.1.0";
 const REPO_URL = "https://github.com/rafaelbecks/musgo";
@@ -33,7 +34,7 @@ export function createAboutModal({
     btn.className = "help-btn";
     btn.title = "About";
     btn.setAttribute("aria-label", "About");
-    btn.innerHTML = `<ion-icon name="information-circle-outline"></ion-icon>`;
+    btn.innerHTML = iconSvg("info");
     buttonParent.appendChild(btn);
   }
 

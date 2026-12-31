@@ -2,6 +2,8 @@
  * Left-hand organism list. Selecting a row selects that scene object and
  * the morph inspector on the right follows the active organism.
  */
+
+import { iconElement } from "./icons.js";
 export function createOrganismList({ morphSystem }) {
   const app = document.getElementById("app");
   const root = document.getElementById("outliner");
@@ -11,19 +13,16 @@ export function createOrganismList({ morphSystem }) {
   let editingKey = null;
 
   function icon(name) {
-    const el = document.createElement("ion-icon");
-    el.name = name;
-    el.setAttribute("aria-hidden", "true");
-    return el;
+    return iconElement(name);
   }
 
-  function iconButton(ionName, label) {
+  function iconButton(iconName, label) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "outliner__icon-btn";
     button.title = label;
     button.setAttribute("aria-label", label);
-    button.append(icon(ionName));
+    button.append(icon(iconName));
     button.addEventListener("click", (event) => event.stopPropagation());
     return button;
   }
@@ -98,15 +97,15 @@ export function createOrganismList({ morphSystem }) {
       const actions = document.createElement("span");
       actions.className = "outliner__actions";
 
-      const pencil = iconButton("pencil-outline", "Rename");
+      const pencil = iconButton("pencil", "Rename");
       pencil.addEventListener("click", () => startRename(item, row));
 
-      const move = iconButton("move-outline", "Move");
+      const move = iconButton("move-3d", "Move");
       move.classList.toggle("is-on", Boolean(item.moving));
       move.setAttribute("aria-pressed", item.moving ? "true" : "false");
       move.addEventListener("click", () => morphSystem.toggleMoveForKey?.(item.key));
 
-      const remove = iconButton("trash-outline", "Delete");
+      const remove = iconButton("trash-2", "Delete");
       const canDelete = state.items.length > 1;
       remove.disabled = !canDelete;
       if (!canDelete) remove.title = "Keep at least one organism";
@@ -120,7 +119,7 @@ export function createOrganismList({ morphSystem }) {
       });
 
       actions.append(pencil, move, remove);
-      row.append(icon("cube-outline"), label, actions);
+      row.append(icon("box"), label, actions);
       row.addEventListener("click", () => morphSystem.selectOutlinerKey?.(item.key));
       fragment.append(row);
     }

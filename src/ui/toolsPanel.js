@@ -28,6 +28,9 @@ import {
 import { pickImageFile } from "./imageFilePicker.js";
 import { randomDistinctDitherRgb } from "../scene/postprocessing/ditherTableValues.js";
 import { DITHER_PATTERN_OPTIONS } from "../scene/postprocessing/ditherPatterns.js";
+import { bindPoint3 } from "./pointBindings.js";
+import { INSPECTOR_SECTIONS } from "./toolsRail.js";
+import { iconSvg } from "./icons.js";
 
 const MIDI_MAPPING_PRESETS = {
   "Arturia KeyLab Essential 49 mk3":
@@ -38,7 +41,7 @@ const MIDI_MAPPING_PRESETS = {
 function decorateToolsTabs(rootEl, tabs) {
   if (!rootEl) return;
   let buttons = [
-    ...rootEl.querySelectorAll(".tp-tabv_t > button, .tp-tbiv_t > button, .tp-tabv_ti, .tp-tbiv_ti"),
+    ...rootEl.querySelectorAll(".tp-tabv_t .tp-tbiv_b, .tp-tabv_t > button, .tp-tbiv_t > button, .tp-tabv_ti, .tp-tbiv_ti"),
   ];
   if (!buttons.length) {
     buttons = [...rootEl.querySelectorAll("button")].filter((btn) =>
@@ -51,7 +54,7 @@ function decorateToolsTabs(rootEl, tabs) {
     btn.classList.add("tools-tab");
     btn.setAttribute("title", tab.label);
     btn.innerHTML = `
-      <ion-icon class="tools-tab__icon" name="${tab.icon}" aria-hidden="true"></ion-icon>
+      ${iconSvg(tab.icon, { className: "ui-icon tools-tab__icon" })}
       <span class="tools-tab__label">${tab.label}</span>
     `;
   });
@@ -59,6 +62,7 @@ function decorateToolsTabs(rootEl, tabs) {
 
 export function createToolsPanel({
   container,
+  midiContainer = null,
   morphSystem,
   sceneSystem,
   morphUiHooks,
@@ -69,43 +73,38 @@ export function createToolsPanel({
 }) {
   const pane = new Pane({ container });
   pane.registerPlugin(TweakpaneRotationInputPlugin);
+  const midiPane = midiContainer ? new Pane({ container: midiContainer }) : pane;
+  if (midiContainer) midiPane.registerPlugin(TweakpaneRotationInputPlugin);
 
   const tab = pane.addTab({
-    pages: [
-      { title: "Morphogenesis" },
-      { title: "Modulation" },
-      { title: "Settings" },
-    ],
+    pages: INSPECTOR_SECTIONS.map((section) => ({ title: section.label })),
   });
 
-  decorateToolsTabs(container ?? pane.element, [
-    { icon: "shapes-outline", label: "Morphogenesis" },
-    { icon: "pulse-outline", label: "Modulation" },
-    { icon: "settings-outline", label: "Settings" },
-  ]);
+  decorateToolsTabs(container ?? pane.element, INSPECTOR_SECTIONS);
 
   const morphTab = tab.pages[0];
-  const modulationTab = tab.pages[1];
-  const settingsTab = tab.pages[2];
-  const viewTab = settingsTab;
+  const materialTab = tab.pages[1];
+  const deformTab = tab.pages[2];
+  const modulateTab = tab.pages[3];
+  const worldTab = tab.pages[4];
+  const renderTab = tab.pages[5];
 
-  const modulationUi = setupModulationUI(modulationTab, { pane });
+  const modulationUi = setupModulationUI(modulateTab, { pane });
 
-
-  const viewFolder = viewTab.addFolder({ title: "Viewer", expanded: true });
+  const viewFolder = worldTab.addFolder({ title: "Viewer", expanded: true });
 
   viewFolder.addBinding(params, "gridSize", {
-    label: "grid size",
+    label: "Grid size",
     min: 5,
     max: 100,
     step: 1,
   }).on("change", () => sceneSystem.rebuildGrid());
 
-  viewFolder.addBinding(params, "autoRotate", { label: "auto rotate" }).on("change", (ev) => {
+  viewFolder.addBinding(params, "autoRotate", { label: "Auto rotate" }).on("change", (ev) => {
     sceneSystem.controls.autoRotate = ev.value;
   });
   viewFolder.addBinding(params, "rotateSpeed", {
-    label: "rotate speed",
+    label: "Rotate speed",
     min: 0.1,
     max: 3,
     step: 0.1,
@@ -127,8 +126,9 @@ export function createToolsPanel({
     };
   }
 
-  viewFolder.addBinding(params, "exposure", {
-    label: "exposure",
+  const renderFolder = renderTab.addFolder({ title: "Camera", expanded: true });
+  renderFolder.addBinding(params, "exposure", {
+    label: "Exposure",
     min: 0.2,
     max: 2,
     step: 0.05,
@@ -136,13 +136,13 @@ export function createToolsPanel({
     sceneSystem.renderer.toneMappingExposure = ev.value;
   });
 
-  const bloomFolder = viewFolder.addFolder({ title: "Bloom", expanded: false });
+  const bloomFolder = renderFolder.addFolder({ title: "Bloom", expanded: false });
   const bloomBindings = [];
 
-  bloomFolder.addBinding(params, "bloomEnabled", { label: "enabled" });
+  bloomFolder.addBinding(params, "bloomEnabled", { label: "Enabled" });
   bloomBindings.push(
     bloomFolder.addBinding(params, "bloomStrength", {
-      label: "strength",
+      label: "Strength",
       min: 0,
       max: 3,
       step: 0.01,
@@ -150,7 +150,7 @@ export function createToolsPanel({
   );
   bloomBindings.push(
     bloomFolder.addBinding(params, "bloomRadius", {
-      label: "radius",
+      label: "Radius",
       min: 0,
       max: 1,
       step: 0.01,
@@ -158,7 +158,7 @@ export function createToolsPanel({
   );
   bloomBindings.push(
     bloomFolder.addBinding(params, "bloomThreshold", {
-      label: "threshold",
+      label: "Threshold",
       min: 0,
       max: 1,
       step: 0.01,
@@ -174,24 +174,24 @@ export function createToolsPanel({
   bloomFolder.on("change", syncBloomFolder);
   syncBloomFolder();
 
-  const ditherFolder = viewFolder.addFolder({ title: "Dither", expanded: false });
+  const ditherFolder = renderFolder.addFolder({ title: "Dither", expanded: false });
   const ditherBindings = [];
 
-  ditherFolder.addBinding(params, "ditherEnabled", { label: "enabled" });
+  ditherFolder.addBinding(params, "ditherEnabled", { label: "Enabled" });
   ditherBindings.push(
     ditherFolder.addBinding(params, "ditherPattern", {
-      label: "pattern",
+      label: "Pattern",
       options: DITHER_PATTERN_OPTIONS,
     })
   );
   const ditherMapBinding = ditherFolder.addBinding(params, "ditherMapSize", {
-    label: "map",
+    label: "Map",
     options: { "2×2": 2, "4×4": 4, "8×8": 8 },
   });
   ditherBindings.push(ditherMapBinding);
   ditherBindings.push(
     ditherFolder.addBinding(params, "ditherScale", {
-      label: "scale",
+      label: "Scale",
       min: 0.5,
       max: 16,
       step: 0.5,
@@ -199,7 +199,7 @@ export function createToolsPanel({
   );
   ditherBindings.push(
     ditherFolder.addBinding(params, "ditherAmount", {
-      label: "amount",
+      label: "Amount",
       min: 0,
       max: 1,
       step: 0.01,
@@ -207,7 +207,7 @@ export function createToolsPanel({
   );
   ditherBindings.push(
     ditherFolder.addBinding(params, "ditherSaturate", {
-      label: "saturate",
+      label: "Saturate",
       min: 0,
       max: 1,
       step: 0.01,
@@ -215,7 +215,7 @@ export function createToolsPanel({
   );
   ditherBindings.push(
     ditherFolder.addBinding(params, "ditherCrush", {
-      label: "table crush",
+      label: "Table crush",
       min: 0,
       max: 1,
       step: 0.01,
@@ -223,7 +223,7 @@ export function createToolsPanel({
   );
   ditherBindings.push(
     ditherFolder.addBinding(params, "ditherTableR", {
-      label: "red table",
+      label: "Red table",
       min: 0,
       max: 1,
       step: 0.01,
@@ -231,7 +231,7 @@ export function createToolsPanel({
   );
   ditherBindings.push(
     ditherFolder.addBinding(params, "ditherTableG", {
-      label: "green table",
+      label: "Green table",
       min: 0,
       max: 1,
       step: 0.01,
@@ -239,7 +239,7 @@ export function createToolsPanel({
   );
   ditherBindings.push(
     ditherFolder.addBinding(params, "ditherTableB", {
-      label: "blue table",
+      label: "Blue table",
       min: 0,
       max: 1,
       step: 0.01,
@@ -255,6 +255,7 @@ export function createToolsPanel({
     params.ditherCrush = 1;
     params.ditherEnabled = true;
     pane.refresh();
+    midiPane.refresh();
     syncDitherFolder();
   });
 
@@ -268,16 +269,16 @@ export function createToolsPanel({
   ditherFolder.on("change", syncDitherFolder);
   syncDitherFolder();
 
-  const colorFolder = viewFolder.addFolder({ title: "Color", expanded: false });
+  const colorFolder = renderFolder.addFolder({ title: "Color", expanded: false });
   for (const [key, label] of [
-    ["colorBrightness", "brightness"],
-    ["colorContrast", "contrast"],
-    ["colorSaturation", "saturation"],
+    ["colorBrightness", "Brightness"],
+    ["colorContrast", "Contrast"],
+    ["colorSaturation", "Saturation"],
   ]) {
     colorFolder.addBinding(params, key, { label, min: 0, max: 200, step: 1 });
   }
-  colorFolder.addBinding(params, "colorThreshold", { label: "threshold", min: 0, max: 1, step: 0.01 });
-  colorFolder.addBinding(params, "colorPosterize", { label: "posterize", min: 0, max: 16, step: 1 });
+  colorFolder.addBinding(params, "colorThreshold", { label: "Threshold", min: 0, max: 1, step: 0.01 });
+  colorFolder.addBinding(params, "colorPosterize", { label: "Posterize", min: 0, max: 16, step: 1 });
   colorFolder.addButton({ title: "Reset color" }).on("click", () => {
     Object.assign(params, {
       colorBrightness: 100,
@@ -289,20 +290,36 @@ export function createToolsPanel({
     colorFolder.refresh();
   });
 
-  const lightsFolder = viewTab.addFolder({ title: "Lights", expanded: false });
-  lightsFolder.addBinding(params, "lightIntensity", { label: "key light", min: 0, max: 5, step: 0.05 });
-  lightsFolder.addBinding(params, "lightColor", { label: "key color" });
-  lightsFolder.addBinding(params, "lightX", { label: "key X", min: -15, max: 15, step: 0.1 });
-  lightsFolder.addBinding(params, "lightY", { label: "key Y", min: -15, max: 15, step: 0.1 });
-  lightsFolder.addBinding(params, "lightZ", { label: "key Z", min: -15, max: 15, step: 0.1 });
-  lightsFolder.addBinding(params, "fillIntensity", { label: "fill light", min: 0, max: 3, step: 0.05 });
-  lightsFolder.addBinding(params, "fillColor", { label: "fill color" });
-  lightsFolder.addBinding(params, "fillX", { label: "fill X", min: -15, max: 15, step: 0.1 });
-  lightsFolder.addBinding(params, "fillY", { label: "fill Y", min: -15, max: 15, step: 0.1 });
-  lightsFolder.addBinding(params, "fillZ", { label: "fill Z", min: -15, max: 15, step: 0.1 });
-  lightsFolder.addBinding(params, "ambient", { label: "ambient", min: 0, max: 3, step: 0.05 });
-  lightsFolder.addBinding(params, "ambientColor", { label: "ambient color" });
-  lightsFolder.addBinding(params, "showLightHelpers", { label: "show lights" });
+  const lightsFolder = worldTab.addFolder({ title: "Lights", expanded: false });
+  lightsFolder.addBinding(params, "lightIntensity", { label: "Key light", min: 0, max: 5, step: 0.05 });
+  lightsFolder.addBinding(params, "lightColor", { label: "Key color" });
+  const keyLightPos = bindPoint3(
+    lightsFolder,
+    params,
+    { x: "lightX", y: "lightY", z: "lightZ" },
+    {
+      label: "Key position",
+      x: { min: -15, max: 15, step: 0.1 },
+      y: { min: -15, max: 15, step: 0.1 },
+      z: { min: -15, max: 15, step: 0.1 },
+    }
+  );
+  lightsFolder.addBinding(params, "fillIntensity", { label: "Fill light", min: 0, max: 3, step: 0.05 });
+  lightsFolder.addBinding(params, "fillColor", { label: "Fill color" });
+  const fillLightPos = bindPoint3(
+    lightsFolder,
+    params,
+    { x: "fillX", y: "fillY", z: "fillZ" },
+    {
+      label: "Fill position",
+      x: { min: -15, max: 15, step: 0.1 },
+      y: { min: -15, max: 15, step: 0.1 },
+      z: { min: -15, max: 15, step: 0.1 },
+    }
+  );
+  lightsFolder.addBinding(params, "ambient", { label: "Ambient", min: 0, max: 3, step: 0.05 });
+  lightsFolder.addBinding(params, "ambientColor", { label: "Ambient color" });
+  lightsFolder.addBinding(params, "showLightHelpers", { label: "Show lights" });
 
   let morphUi = null;
   let envBinding = null;
@@ -315,6 +332,8 @@ export function createToolsPanel({
     morphUi?.refreshModelTexture?.();
   }, {
     pane,
+    materialTab,
+    deformTab,
     onPickPrimitive,
     onGlassEnable: () => {
       if (params.wireframe) {
@@ -331,6 +350,7 @@ export function createToolsPanel({
     refreshPane: () => {
       syncUwTransformUi();
       pane.refresh();
+      midiPane.refresh();
     },
     onOrganismLoaded: async (
       state,
@@ -386,6 +406,11 @@ export function createToolsPanel({
       }
       modulationUi.refresh();
       pane.refresh();
+      midiPane.refresh();
+      keyLightPos.sync();
+      fillLightPos.sync();
+      waterPos?.sync();
+      waterSize?.sync();
       syncUwShapeUi();
       syncUwTransformUi();
     },
@@ -393,7 +418,7 @@ export function createToolsPanel({
     morphUi = api;
     return api;
   });
-  const envFolder = viewTab.addFolder({ title: "Entorno", expanded: true });
+  const envFolder = worldTab.addFolder({ title: "Environment", expanded: true });
   const onEnvChange = () => {
     params.customEnvEnabled = false;
     customEnvFile = null;
@@ -416,7 +441,7 @@ export function createToolsPanel({
   }
   envFolder
     .addBinding(params, "envCategory", {
-      label: "categoría",
+      label: "Category",
       options: ENV_CATEGORIES,
     })
     .on("change", () => {
@@ -429,7 +454,7 @@ export function createToolsPanel({
   envBinding.on("change", onEnvChange);
   const bgBlurBinding = envFolder
     .addBinding(params, "bgBlur", {
-      label: "bg blur",
+      label: "Background blur",
       min: 0,
       max: 1,
       step: 0.01,
@@ -438,12 +463,12 @@ export function createToolsPanel({
       sceneSystem.scene.backgroundBlurriness = ev.value;
     });
   const customEnvFolder = envFolder.addFolder({
-    title: "Entorno por imagen",
+    title: "Image environment",
     expanded: false,
   });
   const customEnvBindings = [];
 
-  customEnvFolder.addButton({ title: "Cargar imagen…" }).on("click", async () => {
+  customEnvFolder.addButton({ title: "Load image…" }).on("click", async () => {
     try {
       const file = await pickImageFile();
       customEnvFile = file;
@@ -459,7 +484,7 @@ export function createToolsPanel({
     }
   });
 
-  customEnvFolder.addButton({ title: "Quitar imagen" }).on("click", async () => {
+  customEnvFolder.addButton({ title: "Clear image" }).on("click", async () => {
     customEnvFile = null;
     params.customEnvEnabled = false;
     params.customEnvFileName = "";
@@ -469,14 +494,14 @@ export function createToolsPanel({
   });
 
   customEnvFileBinding = customEnvFolder.addBinding(params, "customEnvFileName", {
-    label: "file",
+    label: "File",
     readonly: true,
   });
 
   customEnvBindings.push(
     customEnvFolder
       .addBinding(params, "customEnvRotation", {
-        label: "rotation °",
+        label: "Rotation °",
         min: 0,
         max: 360,
         step: 1,
@@ -488,7 +513,7 @@ export function createToolsPanel({
   customEnvBindings.push(
     customEnvFolder
       .addBinding(params, "customEnvIntensity", {
-        label: "intensity",
+        label: "Intensity",
         min: 0,
         max: 3,
         step: 0.05,
@@ -500,7 +525,7 @@ export function createToolsPanel({
   customEnvBindings.push(
     customEnvFolder
       .addBinding(params, "customEnvOffset", {
-        label: "horizontal offset",
+        label: "Horizontal offset",
         min: 0,
         max: 1,
         step: 0.01,
@@ -521,7 +546,9 @@ export function createToolsPanel({
   }
   syncCustomEnvFolder();
 
-  const uwFolder = viewTab.addFolder({ title: "Water object", expanded: false });
+  const uwFolder = worldTab.addFolder({ title: "Water", expanded: false });
+  let waterPos = null;
+  let waterSize = null;
   const uwFlatBindings = [];
   const uwVolumeBindings = [];
   const uwSphereBindings = [];
@@ -540,6 +567,8 @@ export function createToolsPanel({
     waterRotation.euler.y = params.uwRotY;
     waterRotation.euler.z = params.uwRotZ;
     waterRotationInput?.refresh();
+    waterPos?.sync();
+    waterSize?.sync();
   };
   syncUwShapeUi = () => {
     const flat = underwaterSystem?.isFlatShape?.(params.uwShape) ?? false;
@@ -560,14 +589,14 @@ export function createToolsPanel({
     syncOrganismDirty();
   };
   uwFolder
-    .addBinding(params, "uwEnabled", { label: "enable" })
+    .addBinding(params, "uwEnabled", { label: "Enable" })
     .on("change", (ev) => {
       underwaterSystem?.setEnabled(ev.value);
       syncOrganismDirty();
     });
   uwFolder
     .addBinding(params, "uwShape", {
-      label: "shape",
+      label: "Shape",
       options: underwaterSystem?.SHAPE_OPTIONS ?? {
         Sphere: "sphere",
         Cube: "box",
@@ -583,47 +612,30 @@ export function createToolsPanel({
   uwSphereBindings.push(
     uwFolder
       .addBinding(params, "uwSize", {
-        label: "size",
+        label: "Size",
         min: 1,
         max: 24,
         step: 0.05,
       })
       .on("change", onUwChange)
   );
-  uwBoxBindings.push(
-    uwFolder
-      .addBinding(params, "uwSizeX", {
-        label: "width",
-        min: 1,
-        max: 24,
-        step: 0.05,
-      })
-      .on("change", onUwChange)
+  waterSize = bindPoint3(
+    uwFolder,
+    params,
+    { x: "uwSizeX", y: "uwSizeY", z: "uwSizeZ" },
+    {
+      label: "Size",
+      x: { min: 1, max: 24, step: 0.05 },
+      y: { min: 1, max: 24, step: 0.05 },
+      z: { min: 1, max: 24, step: 0.05 },
+    },
+    onUwChange
   );
-  uwBoxBindings.push(
-    uwFolder
-      .addBinding(params, "uwSizeY", {
-        label: "height",
-        min: 1,
-        max: 24,
-        step: 0.05,
-      })
-      .on("change", onUwChange)
-  );
-  uwBoxBindings.push(
-    uwFolder
-      .addBinding(params, "uwSizeZ", {
-        label: "depth",
-        min: 1,
-        max: 24,
-        step: 0.05,
-      })
-      .on("change", onUwChange)
-  );
+  uwBoxBindings.push(waterSize.binding);
   uwFlatBindings.push(
     uwFolder
       .addBinding(params, "uwPlaneSize", {
-        label: "size",
+        label: "Size",
         min: 1,
         max: 24,
         step: 0.05,
@@ -633,7 +645,7 @@ export function createToolsPanel({
   uwFlatBindings.push(
     uwFolder
       .addBinding(params, "uwHeight", {
-        label: "height",
+        label: "Height",
         min: -20,
         max: 20,
         step: 0.05,
@@ -643,7 +655,7 @@ export function createToolsPanel({
   uwOvalBindings.push(
     uwFolder
       .addBinding(params, "uwOvalRatio", {
-        label: "oval ratio",
+        label: "Oval ratio",
         min: 0.25,
         max: 4,
         step: 0.05,
@@ -653,22 +665,25 @@ export function createToolsPanel({
   uwVolumeBindings.push(
     uwFolder
       .addBinding(params, "uwSide", {
-        label: "faces",
+        label: "Faces",
         options: { Outside: "outside", Inside: "inside", Double: "double" },
       })
       .on("change", onUwChange)
   );
-  uwFolder
-    .addBinding(params, "uwPosX", { label: "x", min: -40, max: 40, step: 0.05 })
-    .on("change", onUwChange);
-  uwFolder
-    .addBinding(params, "uwPosY", { label: "y", min: -40, max: 40, step: 0.05 })
-    .on("change", onUwChange);
-  uwFolder
-    .addBinding(params, "uwPosZ", { label: "z", min: -40, max: 40, step: 0.05 })
-    .on("change", onUwChange);
+  waterPos = bindPoint3(
+    uwFolder,
+    params,
+    { x: "uwPosX", y: "uwPosY", z: "uwPosZ" },
+    {
+      label: "Position",
+      x: { min: -40, max: 40, step: 0.05 },
+      y: { min: -40, max: 40, step: 0.05 },
+      z: { min: -40, max: 40, step: 0.05 },
+    },
+    onUwChange
+  );
   waterRotationInput = uwFolder.addBinding(waterRotation, "euler", {
-    label: "rotation",
+    label: "Rotation",
     view: "rotation",
     rotationMode: "euler",
     order: "XYZ",
@@ -694,14 +709,14 @@ export function createToolsPanel({
     }
   };
   uwFolder
-    .addBinding(params, "uwWaterColor", { label: "water color" })
+    .addBinding(params, "uwWaterColor", { label: "Water color" })
     .on("change", onUwChange);
   uwFolder
-    .addBinding(params, "uwSunColor", { label: "sun color" })
+    .addBinding(params, "uwSunColor", { label: "Sun color" })
     .on("change", onUwChange);
   uwFolder
     .addBinding(params, "uwSunElevation", {
-      label: "sun elevation",
+      label: "Sun elevation",
       min: 0,
       max: 90,
       step: 0.1,
@@ -709,7 +724,7 @@ export function createToolsPanel({
     .on("change", onUwChange);
   uwFolder
     .addBinding(params, "uwSunAzimuth", {
-      label: "sun azimuth",
+      label: "Sun azimuth",
       min: -180,
       max: 180,
       step: 0.1,
@@ -717,7 +732,7 @@ export function createToolsPanel({
     .on("change", onUwChange);
   uwFolder
     .addBinding(params, "uwDistortion", {
-      label: "distortion",
+      label: "Distortion",
       min: 0.5,
       max: 8,
       step: 0.1,
@@ -725,7 +740,7 @@ export function createToolsPanel({
     .on("change", onUwChange);
   uwFolder
     .addBinding(params, "uwWaveSize", {
-      label: "wave size",
+      label: "Wave size",
       min: 0.2,
       max: 4,
       step: 0.05,
@@ -733,7 +748,7 @@ export function createToolsPanel({
     .on("change", onUwChange);
   uwFolder
     .addBinding(params, "uwWaveSpeed", {
-      label: "wave speed",
+      label: "Wave speed",
       min: 0,
       max: 2,
       step: 0.05,
@@ -741,29 +756,29 @@ export function createToolsPanel({
     .on("change", onUwChange);
   uwFolder
     .addBinding(params, "uwAlpha", {
-      label: "opacity",
+      label: "Opacity",
       min: 0.15,
       max: 1,
       step: 0.01,
     })
     .on("change", onUwChange);
   uwFolder
-    .addBinding(params, "uwLightFollow", { label: "light follows cam" })
+    .addBinding(params, "uwLightFollow", { label: "Light follows cam" })
     .on("change", onUwChange);
   uwFlatBindings.push(
     uwFolder
-      .addBinding(params, "uwUnderwaterLook", { label: "underwater look" })
+      .addBinding(params, "uwUnderwaterLook", { label: "Underwater look" })
       .on("change", onUwChange)
   );
   uwFlatBindings.push(
     uwFolder
-      .addBinding(params, "uwCaustics", { label: "caustics" })
+      .addBinding(params, "uwCaustics", { label: "Caustics" })
       .on("change", onUwChange)
   );
   uwFlatBindings.push(
     uwFolder
       .addBinding(params, "uwCausticStrength", {
-        label: "caustic strength",
+        label: "Caustic strength",
         min: 0,
         max: 2,
         step: 0.05,
@@ -773,7 +788,7 @@ export function createToolsPanel({
   uwFlatBindings.push(
     uwFolder
       .addBinding(params, "uwCausticScale", {
-        label: "caustic scale",
+        label: "Caustic scale",
         min: 0.05,
         max: 2,
         step: 0.01,
@@ -783,7 +798,7 @@ export function createToolsPanel({
   uwFlatBindings.push(
     uwFolder
       .addBinding(params, "uwCausticSpeed", {
-        label: "caustic speed",
+        label: "Caustic speed",
         min: 0,
         max: 3,
         step: 0.05,
@@ -793,7 +808,7 @@ export function createToolsPanel({
   uwFlatBindings.push(
     uwFolder
       .addBinding(params, "uwFogDensity", {
-        label: "underwater fog",
+        label: "Underwater fog",
         min: 0,
         max: 0.4,
         step: 0.005,
@@ -803,7 +818,7 @@ export function createToolsPanel({
   uwFlatBindings.push(
     uwFolder
       .addBinding(params, "uwDisturbance", {
-        label: "disturbance",
+        label: "Disturbance",
         min: 0,
         max: 2,
         step: 0.05,
@@ -820,7 +835,7 @@ export function createToolsPanel({
   syncUwShapeUi();
 
   // --- Settings: WebMIDI + CC mapping ---
-  const midiFolder = settingsTab.addFolder({ title: "WebMIDI", expanded: false });
+  const midiFolder = midiPane.addFolder({ title: "MIDI", expanded: true });
   const midiParams = {
     enabled: false,
     deviceId: "",
@@ -828,7 +843,7 @@ export function createToolsPanel({
     status: "requesting access…",
   };
 
-  const mappingFolder = settingsTab.addFolder({ title: "MIDI CC mapping", expanded: true });
+  const mappingFolder = midiPane.addFolder({ title: "MIDI CC mapping", expanded: true });
   const mappingUi = {
     enabled: true,
     showLegend: true,
@@ -887,6 +902,7 @@ export function createToolsPanel({
       }
       morphUi?.refreshLocal?.();
       pane.refresh();
+      midiPane.refresh();
       onRefresh?.();
       syncMappingSectionDisplay();
     },
@@ -1061,7 +1077,7 @@ export function createToolsPanel({
       midiParams.deviceId = preferred || (midiDevices.length > 1 ? ALL_INPUTS_ID : "");
     }
     midiDeviceBinding = midiFolder.addBinding(midiParams, "deviceId", {
-      label: "input",
+      label: "Input",
       options,
     });
     midiDeviceBinding.on("change", onMidiDeviceChange);
@@ -1161,7 +1177,7 @@ export function createToolsPanel({
     midiStatusBinding?.refresh();
   }
 
-  midiFolder.addBinding(midiParams, "enabled", { label: "enable" }).on("change", (ev) => {
+  midiFolder.addBinding(midiParams, "enabled", { label: "Enable" }).on("change", (ev) => {
     if (!ev.value) {
       webMidi.disconnect();
       const dev = midiDevices.find((d) => d.id === midiParams.deviceId);
@@ -1206,16 +1222,16 @@ export function createToolsPanel({
   });
 
   midiNoteBinding = midiFolder.addBinding(midiParams, "lastNote", {
-    label: "last note",
+    label: "Last note",
     readonly: true,
   });
   midiStatusBinding = midiFolder.addBinding(midiParams, "status", {
-    label: "status",
+    label: "Status",
     readonly: true,
   });
 
   mappingEnabledBinding = mappingFolder
-    .addBinding(mappingUi, "enabled", { label: "enable mapping" })
+    .addBinding(mappingUi, "enabled", { label: "Enable mapping" })
     .on("change", (ev) => {
       ccMapper.setEnabled(ev.value);
       mappingUi.status = ev.value ? "mapping on" : "mapping off";
@@ -1225,14 +1241,14 @@ export function createToolsPanel({
     });
 
   showLegendBinding = mappingFolder
-    .addBinding(mappingUi, "showLegend", { label: "show legend" })
+    .addBinding(mappingUi, "showLegend", { label: "Show legend" })
     .on("change", () => {
       applyLegendEnabled();
     });
 
   xyzModeBinding = mappingFolder
     .addBinding(mappingUi, "xyzMode", {
-      label: "xyz target",
+      label: "Xyz target",
       options: {
         "model rotation": "model",
         "orbit camera": "orbit",
@@ -1247,7 +1263,7 @@ export function createToolsPanel({
 
   mappingFolder
     .addBinding(MIDI_CAMERA_ZOOM, "minDistance", {
-      label: "zoom min (close)",
+      label: "Zoom min (close)",
       min: 0.01,
       max: 20,
       step: 0.01,
@@ -1262,7 +1278,7 @@ export function createToolsPanel({
     });
   mappingFolder
     .addBinding(MIDI_CAMERA_ZOOM, "maxDistance", {
-      label: "zoom max (far)",
+      label: "Zoom max (far)",
       min: 0.5,
       max: 120,
       step: 0.5,
@@ -1274,19 +1290,19 @@ export function createToolsPanel({
     });
 
   mappingFolder.addBinding(MIDI_SMOOTHING, "rotationLambda", {
-    label: "rotation smooth",
+    label: "Rotation smooth",
     min: 1,
     max: 40,
     step: 0.5,
   });
   mappingFolder.addBinding(MIDI_SMOOTHING, "orbitLambda", {
-    label: "orbit smooth",
+    label: "Orbit smooth",
     min: 1,
     max: 40,
     step: 0.5,
   });
   mappingFolder.addBinding(MIDI_SMOOTHING, "zoomLambda", {
-    label: "zoom smooth",
+    label: "Zoom smooth",
     min: 1,
     max: 40,
     step: 0.5,
@@ -1294,7 +1310,7 @@ export function createToolsPanel({
 
   mappingFolder
     .addBinding(mappingUi, "preset", {
-      label: "preset",
+      label: "Preset",
       options: Object.fromEntries(
         Object.keys(MIDI_MAPPING_PRESETS).map((name) => [name, name])
       ),
@@ -1308,15 +1324,15 @@ export function createToolsPanel({
   });
 
   mappingSectionBinding = mappingFolder.addBinding(mappingUi, "section", {
-    label: "active section",
+    label: "Active section",
     readonly: true,
   });
   mappingLastCcBinding = mappingFolder.addBinding(mappingUi, "lastCc", {
-    label: "last CC",
+    label: "Last CC",
     readonly: true,
   });
   mappingStatusBinding = mappingFolder.addBinding(mappingUi, "status", {
-    label: "status",
+    label: "Status",
     readonly: true,
   });
 
@@ -1494,6 +1510,7 @@ export function createToolsPanel({
     showLegendBinding?.refresh();
     mappingEnabledBinding?.refresh();
     pane.refresh();
+    midiPane.refresh();
     syncOrganismDirty();
   }
 
@@ -1523,6 +1540,7 @@ export function createToolsPanel({
     midiStatusBinding?.refresh();
     applyLegendEnabled();
     pane.refresh();
+    midiPane.refresh();
   }
 
   setOrganismMidiHooks({
