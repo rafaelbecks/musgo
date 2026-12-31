@@ -178,6 +178,7 @@ export function createAppMenu({
       id: "help",
       label: "Help",
       items: [
+        { id: "research", label: "Research and sources…", icon: "library" },
         { id: "shortcuts", label: "Keyboard shortcuts…", icon: "keyboard" },
         { id: "about", label: "About MUSGO…", icon: "info" },
       ],
@@ -410,7 +411,7 @@ export function createAppMenu({
   document.addEventListener("click", onDocClick);
   window.addEventListener("keydown", onKeyDown);
 
-  // Insert after the title (h1), before specimen label
+  // Insert after the title (h1)
   const title = parent.querySelector("h1");
   if (title?.nextSibling) {
     parent.insertBefore(bar, title.nextSibling);

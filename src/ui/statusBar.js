@@ -17,7 +17,7 @@ export function createStatusBar({
     const raw = String(getSpecimenLabel() || "").replace(/^specimen:\s*/i, "");
     const dirty = Boolean(isDirty()) || raw.endsWith("*");
     const name = raw.replace(/\*$/, "").replace(/^no name$/i, "Untitled") || "Untitled";
-    if (specimenEl) specimenEl.textContent = name;
+    if (specimenEl) specimenEl.textContent = `specimen: ${name}`;
     if (saveEl) {
       saveEl.textContent = dirty ? "Unsaved" : "Saved";
       saveEl.classList.toggle("is-dirty", dirty);

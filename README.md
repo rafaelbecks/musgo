@@ -52,7 +52,7 @@ Open [http://localhost:9990](http://localhost:9990).
 
 ## Acknowledgments
 
-MUSGO implements published algorithms: the MSSG method from Prof. Dr. Mania Aghaei Meibodi and the DART Laboratory, Gielis’s superformula, Chan’s Lenia, Lindenmayer systems after *The Algorithmic Beauty of Plants*, Witten–Sander DLA, marching cubes, Taubin smoothing, and Perlin noise. Sculpting, dithering, and the UI build on open-source projects. Papers, authors, and links are listed in [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).
+MUSGO implements published algorithms: the MSSG method from Prof. Dr. Mania Aghaei Meibodi and the DART Laboratory, Gielis’s superformula, Chan’s Lenia, Lindenmayer systems after *The Algorithmic Beauty of Plants*, Witten–Sander DLA, marching cubes, Taubin smoothing, and Perlin noise. Sculpting, dithering, and the UI build on open-source projects. Papers, authors, and links are listed in [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md). The app lists the same notes under **Help → Research and sources**.
 
 ## License
 

@@ -25,7 +25,7 @@ import {
   undoOrganism,
 } from "./morphogenesis/organismHistory.js";
 import { updateMidiSmoothing } from "./midi/midiCamera.js";
-import { createHelpModal } from "./ui/helpModal.js";
+import { createHelpModal, createAboutModal } from "./ui/helpModal.js";
 import { createExamplesModal } from "./ui/examplesModal.js";
 import { createPrimitiveWizard } from "./ui/primitiveWizard.js";
 import { createFotogrametriasModal } from "./ui/fotogrametriasModal.js";
@@ -62,7 +62,8 @@ export async function bootApp({
 
   const loading = createLoading();
   const mount = document.getElementById("viewer-mount");
-  const helpModal = createHelpModal({ showButton: false });
+  const helpModal = createHelpModal();
+  const aboutModal = createAboutModal({ showButton: false });
 
   // Filled after morphSystem exists; VR framing reads the live mesh.
   const focusHooks = { getMesh: () => null };
@@ -262,7 +263,8 @@ export async function bootApp({
       exportJson: () => morphSystem.exportMorphJson(),
       examples: () => examplesModal.open(),
       fotogrametrias: () => fotogrametriasModal.open(),
-      about: () => helpModal.open(),
+      research: () => helpModal.open(),
+      about: () => aboutModal.open(),
       shortcuts: () => shortcutsModal.open(),
       externalSystems: () => externalSystemsModal.open(),
       isShowcase: () => showcaseOn,

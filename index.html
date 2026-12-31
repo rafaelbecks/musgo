@@ -52,14 +52,14 @@
   <main id="viewer-panel">
     <header class="panel-header panel-header--viewer">
       <h1>MUSGO</h1>
-      <p class="subtitle" id="specimen-label"></p>
       <button id="output-pop" class="icon-button" type="button" title="Open output in a separate window" aria-label="Open output in a separate window" aria-pressed="false">
         <svg class="ui-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2" /><line x1="8" x2="16" y1="21" y2="21" /><line x1="12" x2="12" y1="17" y2="21" /></svg>
       </button>
     </header>
     <div id="viewer-mount"></div>
     <footer id="status-bar" class="status-bar" aria-live="polite">
-      <span id="status-specimen" class="status-bar__item">Untitled</span>
+      <span id="specimen-label" hidden></span>
+      <span id="status-specimen" class="status-bar__item">specimen: Untitled</span>
       <span class="status-bar__spacer"></span>
       <span id="status-save" class="status-bar__item">Saved</span>
       <span id="status-fps" class="status-bar__item status-bar__item--mono">— fps</span>
