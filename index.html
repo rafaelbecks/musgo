@@ -25,9 +25,8 @@
 <link rel="manifest" href="./manifest.json" />
 <link rel="icon" href="./icons/resonant192.png" sizes="192x192" type="image/png" />
 <link rel="apple-touch-icon" href="./icons/resonant512.png" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<link rel="preload" href="./fonts/IBMPlexSans-Regular.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="./fonts/IBMPlexMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="./styles.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
 </head>
@@ -40,19 +39,19 @@
 
   <aside id="outliner" hidden>
     <header class="panel-header panel-header--outliner">
-      <h2>Organisms</h2>
-      <button id="outliner-add" class="outliner__add" type="button" title="Add organism" aria-label="Add organism">
+      <h2 data-i18n="organisms">Organisms</h2>
+      <button id="outliner-add" class="outliner__add" type="button" title="Add organism" aria-label="Add organism" data-i18n-title="addOrganism" data-i18n-aria="addOrganism">
         <svg class="ui-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
       </button>
     </header>
-    <div id="outliner-list" role="listbox" aria-label="Organisms"></div>
-    <div id="outliner-resize-handle" class="panel-resize-handle panel-resize-handle--vertical panel-resize-handle--trailing" role="separator" aria-orientation="vertical" aria-label="Resize organisms panel"></div>
+    <div id="outliner-list" role="listbox" aria-label="Organisms" data-i18n-aria="organisms"></div>
+    <div id="outliner-resize-handle" class="panel-resize-handle panel-resize-handle--vertical panel-resize-handle--trailing" role="separator" aria-orientation="vertical" aria-label="Resize organisms panel" data-i18n-aria="resizeOrganisms"></div>
   </aside>
 
   <main id="viewer-panel">
     <header class="panel-header panel-header--viewer">
       <h1>MUSGO</h1>
-      <button id="output-pop" class="icon-button" type="button" title="Open output in a separate window" aria-label="Open output in a separate window" aria-pressed="false">
+      <button id="output-pop" class="icon-button" type="button" title="Open output in a separate window" aria-label="Open output in a separate window" aria-pressed="false" data-i18n-title="openOutputWindow" data-i18n-aria="openOutputWindow">
         <svg class="ui-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2" /><line x1="8" x2="16" y1="21" y2="21" /><line x1="12" x2="12" y1="17" y2="21" /></svg>
       </button>
     </header>
@@ -61,16 +60,16 @@
       <span id="specimen-label" hidden></span>
       <span id="status-specimen" class="status-bar__item">specimen: Untitled</span>
       <span class="status-bar__spacer"></span>
-      <span id="status-save" class="status-bar__item">Saved</span>
+      <span id="status-save" class="status-bar__item" data-i18n="saved">Saved</span>
       <span id="status-fps" class="status-bar__item status-bar__item--mono">— fps</span>
     </footer>
   </main>
 
   <aside id="tools-panel">
-    <div id="tools-resize-handle" class="panel-resize-handle panel-resize-handle--vertical" role="separator" aria-orientation="vertical" aria-label="Resize tools panel"></div>
+    <div id="tools-resize-handle" class="panel-resize-handle panel-resize-handle--vertical" role="separator" aria-orientation="vertical" aria-label="Resize tools panel" data-i18n-aria="resizeTools"></div>
     <div class="tools-rail-col">
-      <nav id="tools-rail" class="tools-rail" aria-label="Inspector sections"></nav>
-      <div id="viewport-toolbar" class="viewport-toolbar" role="toolbar" aria-label="Viewport tools"></div>
+      <nav id="tools-rail" class="tools-rail" aria-label="Inspector sections" data-i18n-aria="inspectorSections"></nav>
+      <div id="viewport-toolbar" class="viewport-toolbar" role="toolbar" aria-label="Viewport tools" data-i18n-aria="viewportTools"></div>
     </div>
     <div id="tools-scroll"></div>
   </aside>
@@ -79,7 +78,7 @@
 
 <section id="loading" hidden aria-live="polite">
   <div class="loading-card">
-    <p class="loading-label">Loading</p>
+    <p class="loading-label" data-i18n="loading">Loading</p>
     <div class="loading-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
       <div class="loading-bar"></div>
     </div>

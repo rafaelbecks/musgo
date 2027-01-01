@@ -4,6 +4,7 @@
 
 import { createMusgoLogo } from "../splash/musgoLogo.js";
 import { iconSvg } from "./icons.js";
+import { subscribeLocale, t } from "../i18n.js";
 
 const APP_VERSION = "0.1.0";
 const REPO_URL = "https://github.com/rafaelbecks/musgo";
@@ -196,13 +197,13 @@ export function createHelpModal() {
   modal.innerHTML = `
     <div class="help-modal__content">
       <header class="help-modal__header">
-        <h2 id="research-modal-title">Research and sources</h2>
-        <button type="button" class="help-modal__close" title="Close" aria-label="Close">
+        <h2 id="research-modal-title">${t("research.title")}</h2>
+        <button type="button" class="help-modal__close" title="${t("close")}" aria-label="${t("close")}">
           ${CLOSE_ICON_SVG}
         </button>
       </header>
       <div class="help-modal__body" id="research-modal-body">
-        <p class="help-modal__loading">Loading…</p>
+        <p class="help-modal__loading">${t("loadingEllipsis")}</p>
       </div>
     </div>
   `;
@@ -215,7 +216,7 @@ export function createHelpModal() {
 
   async function loadContent() {
     if (loaded) return;
-    bodyEl.innerHTML = `<p class="help-modal__loading">Loading…</p>`;
+    bodyEl.innerHTML = `<p class="help-modal__loading">${t("loadingEllipsis")}</p>`;
     try {
       const [{ marked }, response] = await Promise.all([
         import("https://esm.sh/marked@15.0.7"),
@@ -231,7 +232,7 @@ export function createHelpModal() {
       });
     } catch (err) {
       console.error("[research] failed to load acknowledgments", err);
-      bodyEl.innerHTML = `<p>Couldn’t load research notes. Open <a href="./ACKNOWLEDGMENTS.md" target="_blank" rel="noreferrer">ACKNOWLEDGMENTS.md</a> instead.</p>`;
+      bodyEl.innerHTML = `<p>${t("research.loadError").replace("ACKNOWLEDGMENTS.md", `<a href="./ACKNOWLEDGMENTS.md" target="_blank" rel="noreferrer">ACKNOWLEDGMENTS.md</a>`)}</p>`;
     }
   }
 
@@ -265,10 +266,20 @@ export function createHelpModal() {
   });
   window.addEventListener("keydown", onKeyDown);
 
+  function relabel() {
+    const title = modal.querySelector("#research-modal-title");
+    if (title) title.textContent = t("research.title");
+    closeBtn.title = t("close");
+    closeBtn.setAttribute("aria-label", t("close"));
+  }
+
+  const unsubscribe = subscribeLocale(relabel);
+
   return {
     open: show,
     close: hide,
     destroy() {
+      unsubscribe();
       window.removeEventListener("keydown", onKeyDown);
       modal.remove();
       document.body.classList.remove("help-modal-open");
@@ -288,8 +299,8 @@ export function createAboutModal({
     btn.type = "button";
     btn.id = "about-btn";
     btn.className = "help-btn";
-    btn.title = "About";
-    btn.setAttribute("aria-label", "About");
+    btn.title = t("about.title");
+    btn.setAttribute("aria-label", t("about.title"));
     btn.innerHTML = iconSvg("info");
     buttonParent.appendChild(btn);
   }
@@ -304,7 +315,7 @@ export function createAboutModal({
   modal.hidden = true;
   modal.innerHTML = `
     <div class="help-modal__content about-modal__content">
-      <button type="button" class="help-modal__close about-modal__close" title="Close" aria-label="Close">
+      <button type="button" class="help-modal__close about-modal__close" title="${t("close")}" aria-label="${t("close")}">
         ${CLOSE_ICON_SVG}
       </button>
       <div class="about-modal__body">
@@ -371,10 +382,22 @@ export function createAboutModal({
   });
   window.addEventListener("keydown", onKeyDown);
 
+  function relabel() {
+    closeBtn.title = t("close");
+    closeBtn.setAttribute("aria-label", t("close"));
+    if (btn) {
+      btn.title = t("about.title");
+      btn.setAttribute("aria-label", t("about.title"));
+    }
+  }
+
+  const unsubscribe = subscribeLocale(relabel);
+
   return {
     open: show,
     close: hide,
     destroy() {
+      unsubscribe();
       window.removeEventListener("keydown", onKeyDown);
       logo.destroy();
       btn?.remove();

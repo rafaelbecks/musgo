@@ -7,6 +7,7 @@ import {
 import { commitOrganismHistoryNow } from "../morphogenesis/organismHistory.js";
 import { syncOrganismDirty } from "../morphogenesis/organismState.js";
 import { iconSvg } from "./icons.js";
+import { subscribeLocale, t } from "../i18n.js";
 
 const SCULPT_CURSOR = 'url("./assets/cursor-sculpt.svg") 12 3, crosshair';
 const DEFAULT_CURSOR = 'url("./assets/cursor.svg") 4 4, auto';
@@ -106,7 +107,7 @@ export function createSculptToolbar({
   root.className = "sculpt-toolbar";
   root.hidden = true;
   root.setAttribute("role", "toolbar");
-  root.setAttribute("aria-label", "Sculpt tools");
+  root.setAttribute("aria-label", t("sculpt.tools"));
   root.setAttribute("aria-hidden", "true");
   mount.appendChild(root);
 
@@ -308,7 +309,7 @@ export function createSculptToolbar({
   const launcher = document.createElement("button");
   launcher.type = "button";
   launcher.className = "sculpt-toolbar__launcher";
-  launcher.setAttribute("aria-label", "Open sculpt toolbar");
+  launcher.setAttribute("aria-label", t("sculpt.open"));
   launcher.innerHTML = iconSvg("paintbrush");
   launcher.addEventListener("click", () => setVisible(true));
   mount.appendChild(launcher);
@@ -367,15 +368,15 @@ export function createSculptToolbar({
   const closeBtn = document.createElement("button");
   closeBtn.type = "button";
   closeBtn.className = "sculpt-toolbar__btn sculpt-toolbar__close";
-  closeBtn.setAttribute("aria-label", "Close sculpt toolbar");
+  closeBtn.setAttribute("aria-label", t("sculpt.close"));
   closeBtn.innerHTML = iconSvg("x");
   closeBtn.addEventListener("click", () => {
     hideTooltip();
     setVisible(false);
   });
-  closeBtn.addEventListener("mouseenter", () => showTooltip(closeBtn, "Close"));
+  closeBtn.addEventListener("mouseenter", () => showTooltip(closeBtn, t("close")));
   closeBtn.addEventListener("mouseleave", hideTooltip);
-  closeBtn.addEventListener("focus", () => showTooltip(closeBtn, "Close"));
+  closeBtn.addEventListener("focus", () => showTooltip(closeBtn, t("close")));
   closeBtn.addEventListener("blur", hideTooltip);
   toolsRow.appendChild(closeBtn);
 
@@ -413,7 +414,7 @@ export function createSculptToolbar({
   }
 
   const sizeSlider = makeSlider({
-    label: "Size",
+    label: t("sculpt.size"),
     icon: "circle-dot",
     min: 0.05,
     max: 1.2,
@@ -428,7 +429,7 @@ export function createSculptToolbar({
   controlsPanel.appendChild(sizeSlider.wrap);
 
   const strengthSlider = makeSlider({
-    label: "Strength",
+    label: t("sculpt.strength"),
     icon: "zap",
     min: 0.05,
     max: 1,
@@ -442,7 +443,7 @@ export function createSculptToolbar({
   controlsPanel.appendChild(strengthSlider.wrap);
 
   const detailSlider = makeSlider({
-    label: "Detail",
+    label: t("sculpt.detail"),
     icon: "grid-3x3",
     min: 0,
     max: 1,
@@ -457,12 +458,12 @@ export function createSculptToolbar({
 
   const hint = document.createElement("p");
   hint.className = "sculpt-toolbar__hint";
-  hint.textContent = "Shift = negative";
+  hint.textContent = t("sculpt.negative");
   controlsPanel.appendChild(hint);
 
   const symWrap = document.createElement("div");
   symWrap.className = "sculpt-toolbar__symmetry";
-  symWrap.innerHTML = `<span class="sculpt-toolbar__sym-label">${iconSvg("flip-horizontal-2")} Symmetry</span>`;
+  symWrap.innerHTML = `<span class="sculpt-toolbar__sym-label">${iconSvg("flip-horizontal-2")} ${t("sculpt.symmetry")}</span>`;
   const symBtns = document.createElement("div");
   symBtns.className = "sculpt-toolbar__sym-btns";
   for (const axis of ["x", "y", "z"]) {
@@ -471,7 +472,7 @@ export function createSculptToolbar({
     btn.className = "sculpt-toolbar__sym-btn";
     btn.dataset.axis = axis;
     btn.textContent = axis.toUpperCase();
-    btn.title = `Mirror on ${axis.toUpperCase()}`;
+    btn.title = t("sculpt.mirror", { axis: axis.toUpperCase() });
     btn.setAttribute("aria-pressed", "false");
     btn.addEventListener("click", () => {
       state.symmetry[axis] = !state.symmetry[axis];
@@ -602,10 +603,33 @@ export function createSculptToolbar({
   setVisible(false);
   updateBrushGeometry();
 
+  function relabel() {
+    root.setAttribute("aria-label", t("sculpt.tools"));
+    launcher.setAttribute("aria-label", t("sculpt.open"));
+    closeBtn.setAttribute("aria-label", t("sculpt.close"));
+    hint.textContent = t("sculpt.negative");
+    const sizeLabel = sizeSlider.wrap.querySelector(".sculpt-toolbar__slider-label");
+    const strengthLabel = strengthSlider.wrap.querySelector(".sculpt-toolbar__slider-label");
+    const detailLabel = detailSlider.wrap.querySelector(".sculpt-toolbar__slider-label");
+    if (sizeLabel) sizeLabel.textContent = t("sculpt.size");
+    if (strengthLabel) strengthLabel.textContent = t("sculpt.strength");
+    if (detailLabel) detailLabel.textContent = t("sculpt.detail");
+    const symLabel = symWrap.querySelector(".sculpt-toolbar__sym-label");
+    if (symLabel) {
+      symLabel.innerHTML = `${iconSvg("flip-horizontal-2")} ${t("sculpt.symmetry")}`;
+    }
+    for (const btn of symBtns.querySelectorAll("[data-axis]")) {
+      btn.title = t("sculpt.mirror", { axis: btn.dataset.axis.toUpperCase() });
+    }
+  }
+
+  subscribeLocale(relabel);
+
   return {
     isVisible: () => state.visible,
     isSculpting: () => isSculpting(),
     setVisible,
+    relabel,
     toggle() {
       setVisible(!state.visible);
     },

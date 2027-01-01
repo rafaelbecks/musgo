@@ -8,6 +8,7 @@ import {
   restoreOrganismHistoryId,
   subscribeOrganismHistory,
 } from "../morphogenesis/organismHistory.js";
+import { getLocale, subscribeLocale, t } from "../i18n.js";
 
 const CLOSE_ICON_SVG = `
 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -18,13 +19,14 @@ const CLOSE_ICON_SVG = `
 
 function formatHistoryTime(at) {
   const date = new Date(at);
-  const time = date.toLocaleTimeString("es-AR", {
+  const loc = getLocale() === "es" ? "es-AR" : "en-US";
+  const time = date.toLocaleTimeString(loc, {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
   });
   if (date.toDateString() === new Date().toDateString()) return time;
-  const day = date.toLocaleDateString("es-AR", { day: "2-digit", month: "short" });
+  const day = date.toLocaleDateString(loc, { day: "2-digit", month: "short" });
   return `${day} ${time}`;
 }
 
@@ -39,8 +41,8 @@ export function createHistoryModal() {
   modal.innerHTML = `
     <div class="help-modal__content history-modal__content">
       <header class="help-modal__header">
-        <h2 id="history-modal-title">Historial</h2>
-        <button type="button" class="help-modal__close" title="Cerrar" aria-label="Cerrar">
+        <h2 id="history-modal-title">${t("history.title")}</h2>
+        <button type="button" class="help-modal__close" title="${t("close")}" aria-label="${t("close")}">
           ${CLOSE_ICON_SVG}
         </button>
       </header>
@@ -61,18 +63,18 @@ export function createHistoryModal() {
     const history = getOrganismHistory();
     const count = history.entries.length;
     introEl.textContent = count
-      ? `${count} de ${history.limit} momentos. Elige uno para volver a ese estado.`
-      : "Todavía no hay momentos.";
+      ? t("history.intro", { count, limit: history.limit })
+      : t("history.empty");
 
     if (!count) {
-      listEl.innerHTML = `<p class="history-modal__empty">Los cambios del espécimen van a aparecer acá.</p>`;
+      listEl.innerHTML = `<p class="history-modal__empty">${t("history.emptyHint")}</p>`;
       return;
     }
 
     const list = document.createElement("ul");
     list.className = "history-modal__list";
     list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", "Momentos");
+    list.setAttribute("aria-label", t("history.moments"));
 
     const ordered = history.entries.slice().reverse();
     for (const entry of ordered) {
@@ -91,7 +93,7 @@ export function createHistoryModal() {
       btn.innerHTML = `
         <span class="history-modal__time">${formatHistoryTime(entry.at)}</span>
         <span class="history-modal__label"></span>
-        ${entry.current ? `<span class="history-modal__badge">actual</span>` : `<span class="history-modal__badge" hidden></span>`}
+        ${entry.current ? `<span class="history-modal__badge">${t("history.current")}</span>` : `<span class="history-modal__badge" hidden></span>`}
       `;
       btn.querySelector(".history-modal__label").textContent = entry.label;
       btn.addEventListener("click", () => {
@@ -135,6 +137,16 @@ export function createHistoryModal() {
     if (isOpen) render();
   });
 
+  function relabel() {
+    const title = modal.querySelector("#history-modal-title");
+    if (title) title.textContent = t("history.title");
+    closeBtn.title = t("close");
+    closeBtn.setAttribute("aria-label", t("close"));
+    if (isOpen) render();
+  }
+
+  const unsubscribeLocale = subscribeLocale(relabel);
+
   return {
     open: show,
     close: hide,
@@ -143,6 +155,7 @@ export function createHistoryModal() {
     },
     destroy() {
       unsubscribe();
+      unsubscribeLocale();
       window.removeEventListener("keydown", onKeyDown);
       modal.remove();
     },

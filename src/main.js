@@ -1,3 +1,4 @@
+import { initI18n, t } from "./i18n.js";
 import { bootApp } from "./app.js";
 import { attachMusgoLink } from "./program-link.js";
 import { createSplashScreen } from "./splash/splashScreen.js";
@@ -13,6 +14,8 @@ import {
   isFetchableSrc,
   fetchImportSource,
 } from "./musgoLink.js";
+
+initI18n();
 
 const outputSurface =
   new URLSearchParams(location.search).get("surface") === "output";
@@ -128,7 +131,7 @@ async function openExternalFile(file, fileHandle = null) {
     return;
   }
 
-  window.alert("Open a .organism, .usdz, .glb, .obj or .stl file.");
+  window.alert(t("alert.openFile"));
 }
 
 async function handleImportHref(href) {
@@ -141,7 +144,7 @@ async function handleImportHref(href) {
       file = await fetchImportSource(parsed.src);
     } catch (err) {
       console.error("[import] fetch failed", err);
-      window.alert(err?.message || "No se pudo descargar el modelo.");
+      window.alert(err?.message || t("alert.downloadModel"));
       return true;
     }
   }
@@ -188,7 +191,7 @@ function setupFileDrop() {
       .then(({ file, fileHandle }) => openExternalFile(file, fileHandle))
       .catch((err) => {
         console.error("[drop] failed to open file", err);
-        window.alert(err?.message || "Failed to open dropped file.");
+        window.alert(err?.message || t("alert.dropFile"));
       });
   });
 }
@@ -243,7 +246,7 @@ setupLaunchQueue(async ({ fileHandle = null, targetURL = null } = {}) => {
     }
   } catch (err) {
     console.error("[pwa] launch open failed", err);
-    window.alert(err?.message || "Failed to open file from the system.");
+    window.alert(err?.message || t("alert.systemFile"));
   }
 });
 

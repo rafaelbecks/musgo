@@ -3,6 +3,7 @@
  */
 
 import { iconSvg } from "./icons.js";
+import { getLocale, t } from "../i18n.js";
 
 function menuIcon(name) {
   return iconSvg(name, { className: "ui-icon app-menu__icon" });
@@ -27,22 +28,28 @@ export function createAppMenu({
 
   const bar = document.createElement("nav");
   bar.className = "app-menu";
-  bar.setAttribute("aria-label", "Application menu");
+  bar.setAttribute("aria-label", t("menu.application"));
+
+  function itemLabel(item) {
+    if (item.label) return item.label;
+    if (item.labelKey) return t(item.labelKey);
+    return "";
+  }
 
   const menus = [
     {
       id: "file",
-      label: "File",
+      labelKey: "menu.file",
       items: [
-        { id: "new", label: "New", shortcut: "⌘N", icon: "plus" },
-        { id: "open", label: "Open…", shortcut: "⌘O", icon: "folder-open" },
-        { id: "save", label: "Save", shortcut: "⌘S", icon: "save" },
-        { id: "saveAs", label: "Save as…", icon: "download" },
+        { id: "new", labelKey: "menu.new", shortcut: "⌘N", icon: "plus" },
+        { id: "open", labelKey: "menu.open", shortcut: "⌘O", icon: "folder-open" },
+        { id: "save", labelKey: "menu.save", shortcut: "⌘S", icon: "save" },
+        { id: "saveAs", labelKey: "menu.saveAs", icon: "download" },
         { type: "separator" },
         {
           type: "submenu",
           id: "import",
-          label: "Import",
+          labelKey: "menu.import",
           icon: "upload",
           items: [
             { id: "importGlb", label: "GLB…", icon: "box" },
@@ -54,7 +61,7 @@ export function createAppMenu({
         {
           type: "submenu",
           id: "export",
-          label: "Export",
+          labelKey: "menu.export",
           icon: "share-2",
           items: [
             { id: "exportGlb", label: "GLB…", icon: "box" },
@@ -64,43 +71,43 @@ export function createAppMenu({
           ],
         },
         { type: "separator" },
-        { id: "examples", label: "Examples…", icon: "library" },
+        { id: "examples", labelKey: "menu.examples", icon: "library" },
         {
           id: "fotogrametrias",
-          label: "Photogrammetry collection…",
+          labelKey: "menu.fotogrametrias",
           icon: "scan-search",
         },
       ],
     },
     {
       id: "edit",
-      label: "Edit",
+      labelKey: "menu.edit",
       items: [
         {
           id: "undo",
-          label: "Undo",
+          labelKey: "menu.undo",
           shortcut: "⌘Z",
           icon: "undo-2",
           enabled: () => actions.canUndo?.(),
         },
         {
           id: "redo",
-          label: "Redo",
+          labelKey: "menu.redo",
           shortcut: "⇧⌘Z",
           icon: "redo-2",
           enabled: () => actions.canRedo?.(),
         },
         { type: "separator" },
-        { id: "history", label: "History…", icon: "history" },
+        { id: "history", labelKey: "menu.history", icon: "history" },
       ],
     },
     {
       id: "view",
-      label: "View",
+      labelKey: "menu.view",
       items: [
         {
           id: "showcase",
-          label: "Showcase",
+          labelKey: "menu.showcase",
           shortcut: "⌃I",
           type: "checkbox",
           icon: "maximize",
@@ -109,14 +116,14 @@ export function createAppMenu({
         { type: "separator" },
         {
           id: "wireframe",
-          label: "Wireframe",
+          labelKey: "menu.wireframe",
           type: "checkbox",
           icon: "wireframe",
           checked: () => actions.isWireframe?.(),
         },
         {
           id: "technicalDrawing",
-          label: "Technical drawing",
+          labelKey: "menu.technicalDrawing",
           type: "checkbox",
           icon: "ruler",
           visible: () => actions.isExperimental?.(),
@@ -124,50 +131,71 @@ export function createAppMenu({
         },
         {
           id: "grid",
-          label: "Grid",
+          labelKey: "menu.grid",
           type: "checkbox",
           icon: "grid-3x3",
           checked: () => actions.isGrid?.(),
         },
         {
           id: "axes",
-          label: "Axes",
+          labelKey: "menu.axes",
           type: "checkbox",
           icon: "axes",
           checked: () => actions.isAxes?.(),
         },
         {
           id: "fps",
-          label: "FPS graph",
+          labelKey: "menu.fps",
           type: "checkbox",
           icon: "gauge",
           checked: () => actions.isFps?.(),
         },
         {
           id: "sculptToolbar",
-          label: "Sculpt mode",
+          labelKey: "menu.sculptMode",
           type: "checkbox",
           icon: "paintbrush",
           checked: () => actions.isSculptToolbar?.(),
+        },
+        { type: "separator" },
+        {
+          type: "submenu",
+          id: "language",
+          labelKey: "menu.language",
+          icon: "earth",
+          items: [
+            {
+              id: "langEn",
+              labelKey: "menu.english",
+              type: "checkbox",
+              checked: () => getLocale() === "en",
+            },
+            {
+              id: "langEs",
+              labelKey: "menu.spanish",
+              type: "checkbox",
+              checked: () => getLocale() === "es",
+            },
+          ],
         },
       ],
     },
     {
       id: "window",
-      label: "Window",
+      labelKey: "menu.window",
       items: [
         {
           id: "outputWindow",
-          label: "Output window",
+          labelKey: "menu.outputWindow",
           type: "checkbox",
           icon: "monitor",
           checked: () => actions.isOutputWindow?.(),
         },
-        { id: "externalSystems", label: "External systems…", icon: "cable" },
+        { id: "externalSystems", labelKey: "menu.externalSystems", icon: "cable" },
         { type: "separator" },
         {
           id: "experimental",
-          label: "Experimental features",
+          labelKey: "menu.experimental",
           type: "checkbox",
           icon: "flask-conical",
           checked: () => actions.isExperimental?.(),
@@ -176,11 +204,11 @@ export function createAppMenu({
     },
     {
       id: "help",
-      label: "Help",
+      labelKey: "menu.help",
       items: [
-        { id: "research", label: "Research and sources…", icon: "library" },
-        { id: "shortcuts", label: "Keyboard shortcuts…", icon: "keyboard" },
-        { id: "about", label: "About MUSGO…", icon: "info" },
+        { id: "research", labelKey: "menu.research", icon: "library" },
+        { id: "shortcuts", labelKey: "menu.shortcuts", icon: "keyboard" },
+        { id: "about", labelKey: "menu.about", icon: "info" },
       ],
     },
   ];
@@ -263,7 +291,7 @@ export function createAppMenu({
         return;
       }
       console.error(`[menu] ${id} failed`, err);
-      window.alert(err?.message || `Failed: ${id}`);
+      window.alert(err?.message || t("menu.failed", { id }));
     }
   }
 
@@ -307,11 +335,11 @@ export function createAppMenu({
     if (item.type === "checkbox") {
       btn.dataset.check = "1";
       btn.setAttribute("role", "menuitemcheckbox");
-      btn.innerHTML = `${iconHtml}<span class="app-menu__label">${item.label}</span>${
+      btn.innerHTML = `${iconHtml}<span class="app-menu__label">${itemLabel(item)}</span>${
         item.shortcut ? `<span class="app-menu__shortcut">${item.shortcut}</span>` : ""
       }<span class="app-menu__check" aria-hidden="true"></span>`;
     } else {
-      btn.innerHTML = `${iconHtml}<span class="app-menu__label">${item.label}</span>${
+      btn.innerHTML = `${iconHtml}<span class="app-menu__label">${itemLabel(item)}</span>${
         item.shortcut ? `<span class="app-menu__shortcut">${item.shortcut}</span>` : ""
       }`;
     }
@@ -325,6 +353,7 @@ export function createAppMenu({
   function createSubmenu(item) {
     const wrap = document.createElement("div");
     wrap.className = "app-menu__submenu-item";
+    wrap.dataset.submenu = item.id;
 
     const btn = document.createElement("button");
     btn.type = "button";
@@ -335,7 +364,7 @@ export function createAppMenu({
     const iconHtml = item.icon
       ? menuIcon(item.icon)
       : `<span class="app-menu__icon" aria-hidden="true"></span>`;
-    btn.innerHTML = `${iconHtml}<span class="app-menu__label">${item.label}</span>${iconSvg("chevron-right", { className: "ui-icon app-menu__icon app-menu__chevron" })}`;
+    btn.innerHTML = `${iconHtml}<span class="app-menu__label">${itemLabel(item)}</span>${iconSvg("chevron-right", { className: "ui-icon app-menu__icon app-menu__chevron" })}`;
 
     const submenu = document.createElement("div");
     submenu.className = "app-menu__submenu";
@@ -378,7 +407,7 @@ export function createAppMenu({
     const trigger = document.createElement("button");
     trigger.type = "button";
     trigger.className = "app-menu__trigger";
-    trigger.textContent = menu.label;
+    trigger.textContent = itemLabel(menu);
     trigger.setAttribute("aria-haspopup", "true");
     trigger.setAttribute("aria-expanded", "false");
     trigger.addEventListener("click", (ev) => {
@@ -419,11 +448,35 @@ export function createAppMenu({
     parent.appendChild(bar);
   }
 
+  function relabel() {
+    bar.setAttribute("aria-label", t("menu.application"));
+    for (const menu of menus) {
+      const root = menuRoots.get(menu.id);
+      const trigger = root?.querySelector(".app-menu__trigger");
+      if (trigger) trigger.textContent = itemLabel(menu);
+    }
+    bar.querySelectorAll("[data-action]").forEach((el) => {
+      const item = actionItems.get(el.dataset.action);
+      const labelEl = el.querySelector(".app-menu__label");
+      if (item && labelEl) labelEl.textContent = itemLabel(item);
+    });
+    bar.querySelectorAll(".app-menu__submenu-item").forEach((wrap) => {
+      const labelEl = wrap.querySelector(":scope > .app-menu__action .app-menu__label");
+      if (!labelEl) return;
+      const submenu = menus
+        .flatMap((menu) => menu.items || [])
+        .find((item) => item.type === "submenu" && item.id === wrap.dataset.submenu);
+      if (submenu) labelEl.textContent = itemLabel(submenu);
+    });
+    refresh();
+  }
+
   refresh();
 
   return {
     close: closeAll,
     refresh,
+    relabel,
     destroy() {
       document.removeEventListener("click", onDocClick);
       window.removeEventListener("keydown", onKeyDown);

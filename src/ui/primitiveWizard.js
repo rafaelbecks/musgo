@@ -4,14 +4,15 @@
  */
 import { SHAPE_CATEGORY, SHAPE_LABELS, shapesInCategory } from "../morphogenesis/morphParams.js";
 import { MODEL_FORMATS, isModelFile, pickModelFile } from "./modelFilePicker.js";
+import { subscribeLocale, t } from "../i18n.js";
 
 const THUMB_BASE = "./assets/primitives/";
 const COLLECTION_KEY = "musgo.modelCollection";
 
 const TABS = [
-  { id: "shapes", label: "Shapes" },
-  { id: "systems", label: "Systems" },
-  { id: "import", label: "Import" },
+  { id: "shapes", labelKey: "primitives.shapes" },
+  { id: "systems", labelKey: "primitives.systems" },
+  { id: "import", labelKey: "primitives.import" },
 ];
 
 const CLOSE_ICON_SVG = `
@@ -47,15 +48,15 @@ export function createPrimitiveWizard({ onSelect, onImport } = {}) {
   modal.innerHTML = `
     <div class="help-modal__content primitive-wizard__content">
       <header class="help-modal__header">
-        <h2 id="primitive-wizard-title">Primitives</h2>
-        <button type="button" class="help-modal__close" title="Close" aria-label="Close">
+        <h2 id="primitive-wizard-title">${t("primitives.title")}</h2>
+        <button type="button" class="help-modal__close" title="${t("close")}" aria-label="${t("close")}">
           ${CLOSE_ICON_SVG}
         </button>
       </header>
       <nav class="primitive-wizard__tabs" role="tablist">
         ${TABS.map(
           (tab) =>
-            `<button type="button" class="primitive-wizard__tab" role="tab" data-tab="${tab.id}">${tab.label}</button>`
+            `<button type="button" class="primitive-wizard__tab" role="tab" data-tab="${tab.id}">${t(tab.labelKey)}</button>`
         ).join("")}
       </nav>
       <div class="help-modal__body primitive-wizard__body">
@@ -63,11 +64,11 @@ export function createPrimitiveWizard({ onSelect, onImport } = {}) {
         <div class="primitive-wizard__import" role="tabpanel" hidden>
           <div class="primitive-wizard__drop">
             ${UPLOAD_ICON_SVG}
-            <span class="primitive-wizard__drop-title">Drop a model here</span>
+            <span class="primitive-wizard__drop-title">${t("primitives.drop")}</span>
             <span class="primitive-wizard__drop-formats">${Object.values(MODEL_FORMATS)
               .map((f) => f.extension)
               .join(" · ")}</span>
-            <button type="button" class="primitive-wizard__browse">Choose file…</button>
+            <button type="button" class="primitive-wizard__browse">${t("primitives.choose")}</button>
           </div>
         </div>
       </div>
@@ -139,7 +140,7 @@ export function createPrimitiveWizard({ onSelect, onImport } = {}) {
 
   async function importFile(file) {
     if (!isModelFile(file)) {
-      window.alert("Choose a .glb, .obj, .usdz or .stl file.");
+      window.alert(t("primitives.chooseModel"));
       return;
     }
     hide();
@@ -147,7 +148,7 @@ export function createPrimitiveWizard({ onSelect, onImport } = {}) {
       await onImport?.(file);
     } catch (err) {
       console.error("[primitives] model import failed", err);
-      window.alert(err?.message || "Failed to import model.");
+      window.alert(err?.message || t("alert.importModel"));
     }
   }
 
@@ -181,7 +182,7 @@ export function createPrimitiveWizard({ onSelect, onImport } = {}) {
       await importFile(await pickModelFile());
     } catch (err) {
       if (err?.message !== "File picker cancelled." && err?.message !== "No file selected.") {
-        window.alert(err?.message || "Failed to import model.");
+        window.alert(err?.message || t("alert.importModel"));
       }
     }
   });
@@ -197,6 +198,22 @@ export function createPrimitiveWizard({ onSelect, onImport } = {}) {
     if (file) void importFile(file);
   });
   window.addEventListener("keydown", onKeyDown);
+
+  function relabel() {
+    const title = modal.querySelector("#primitive-wizard-title");
+    if (title) title.textContent = t("primitives.title");
+    closeBtn.title = t("close");
+    closeBtn.setAttribute("aria-label", t("close"));
+    for (const btn of tabButtons) {
+      const tab = TABS.find((entry) => entry.id === btn.dataset.tab);
+      if (tab) btn.textContent = t(tab.labelKey);
+    }
+    const dropTitle = modal.querySelector(".primitive-wizard__drop-title");
+    if (dropTitle) dropTitle.textContent = t("primitives.drop");
+    browseBtn.textContent = t("primitives.choose");
+  }
+
+  subscribeLocale(relabel);
 
   return { open: show, close: hide, isOpen: () => isOpen, toggleCollection };
 }

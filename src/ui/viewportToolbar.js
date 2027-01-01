@@ -3,12 +3,15 @@
  */
 
 import { iconSvg } from "./icons.js";
+import { t } from "../i18n.js";
 
-function iconButton({ id, label, icon, pressed = false }) {
+function iconButton({ id, labelKey, icon, pressed = false }) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "viewport-toolbar__btn";
   btn.dataset.tool = id;
+  btn.dataset.labelKey = labelKey;
+  const label = t(labelKey);
   btn.title = label;
   btn.setAttribute("aria-label", label);
   btn.setAttribute("aria-pressed", pressed ? "true" : "false");
@@ -20,34 +23,34 @@ export function createViewportToolbar({
   root = document.getElementById("viewport-toolbar"),
   actions = {},
 } = {}) {
-  if (!root) return { refresh() {} };
+  if (!root) return { refresh() {}, relabel() {} };
 
   root.replaceChildren();
 
   const selectBtn = iconButton({
     id: "select",
-    label: "Select",
+    labelKey: "tool.select",
     icon: "select",
     pressed: true,
   });
   const sculptBtn = iconButton({
     id: "sculpt",
-    label: "Sculpt",
+    labelKey: "tool.sculpt",
     icon: "sculpt",
   });
   const wireBtn = iconButton({
     id: "wireframe",
-    label: "Wireframe",
+    labelKey: "tool.wireframe",
     icon: "wireframe",
   });
   const gridBtn = iconButton({
     id: "grid",
-    label: "Grid",
+    labelKey: "tool.grid",
     icon: "grid",
   });
   const axesBtn = iconButton({
     id: "axes",
-    label: "Axes",
+    labelKey: "tool.axes",
     icon: "axes",
   });
 
@@ -75,6 +78,14 @@ export function createViewportToolbar({
     setPressed(axesBtn, Boolean(actions.isAxes?.()));
   }
 
+  function relabel() {
+    root.querySelectorAll("[data-label-key]").forEach((btn) => {
+      const label = t(btn.dataset.labelKey);
+      btn.title = label;
+      btn.setAttribute("aria-label", label);
+    });
+  }
+
   selectBtn.addEventListener("click", () => {
     actions.select?.();
     refresh();
@@ -97,5 +108,5 @@ export function createViewportToolbar({
   });
 
   refresh();
-  return { refresh };
+  return { refresh, relabel };
 }

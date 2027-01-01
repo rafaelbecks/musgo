@@ -3,6 +3,7 @@
  */
 
 import { iconSvg } from "./icons.js";
+import { subscribeLocale, t } from "../i18n.js";
 
 const EXAMPLES_INDEX_URL = "./examples/index.json";
 const EXAMPLES_BASE = "./examples/";
@@ -42,8 +43,8 @@ export function createExamplesModal({
     btn.type = "button";
     btn.id = "examples-btn";
     btn.className = "examples-btn";
-    btn.title = "Examples";
-    btn.setAttribute("aria-label", "Examples");
+    btn.title = t("examples.title");
+    btn.setAttribute("aria-label", t("examples.title"));
     btn.innerHTML = iconSvg("library");
     buttonParent.appendChild(btn);
   } else if (!onSelectExample) {
@@ -60,13 +61,13 @@ export function createExamplesModal({
   modal.innerHTML = `
     <div class="help-modal__content examples-modal__content">
       <header class="help-modal__header">
-        <h2 id="examples-modal-title">Examples</h2>
-        <button type="button" class="help-modal__close" title="Close" aria-label="Close">
+        <h2 id="examples-modal-title">${t("examples.title")}</h2>
+        <button type="button" class="help-modal__close" title="${t("close")}" aria-label="${t("close")}">
           ${CLOSE_ICON_SVG}
         </button>
       </header>
       <div class="help-modal__body examples-modal__body" id="examples-modal-body">
-        <p class="help-modal__loading">Loading…</p>
+        <p class="help-modal__loading">${t("loadingEllipsis")}</p>
       </div>
     </div>
   `;
@@ -90,13 +91,13 @@ export function createExamplesModal({
 
   async function loadList() {
     if (loaded) return;
-    bodyEl.innerHTML = `<p class="help-modal__loading">Loading…</p>`;
+    bodyEl.innerHTML = `<p class="help-modal__loading">${t("loadingEllipsis")}</p>`;
     try {
       const response = await fetch(EXAMPLES_INDEX_URL);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const files = await response.json();
       if (!Array.isArray(files) || files.length === 0) {
-        bodyEl.innerHTML = `<p>No examples found.</p>`;
+        bodyEl.innerHTML = `<p>${t("examples.empty")}</p>`;
         loaded = true;
         return;
       }
@@ -123,7 +124,7 @@ export function createExamplesModal({
       loaded = true;
     } catch (err) {
       console.error("[examples] failed to load index", err);
-      bodyEl.innerHTML = `<p>Couldn’t load examples list.</p>`;
+      bodyEl.innerHTML = `<p>${t("examples.loadError")}</p>`;
     }
   }
 
@@ -137,7 +138,7 @@ export function createExamplesModal({
       await onSelectExample?.(file);
     } catch (err) {
       console.error("[examples] failed to open", filename, err);
-      window.alert(err?.message || `Failed to open ${filename}`);
+      window.alert(err?.message || t("examples.openError", { name: filename }));
     }
   }
 
@@ -174,10 +175,26 @@ export function createExamplesModal({
   });
   window.addEventListener("keydown", onKeyDown);
 
+  function relabel() {
+    const title = modal.querySelector("#examples-modal-title");
+    if (title) title.textContent = t("examples.title");
+    closeBtn.title = t("close");
+    closeBtn.setAttribute("aria-label", t("close"));
+    if (btn) {
+      btn.title = t("examples.title");
+      btn.setAttribute("aria-label", t("examples.title"));
+    }
+    loaded = false;
+    if (isOpen) loadList();
+  }
+
+  const unsubscribe = subscribeLocale(relabel);
+
   return {
     open: show,
     close: hide,
     destroy() {
+      unsubscribe();
       window.removeEventListener("keydown", onKeyDown);
       btn?.remove();
       modal.remove();

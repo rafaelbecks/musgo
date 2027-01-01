@@ -8,6 +8,7 @@ import { MSSG_MODE_LABELS } from "./mssg/constants.js";
 import { RIBS_HOST_LABELS, RIBS_MODE_LABELS, RIBS_CREDIT } from "./ribs/constants.js";
 import { resetRibNodes } from "./ribs/index.js";
 import { isExperimental } from "../features.js";
+import { t } from "../i18n.js";
 import { sceneState } from "./sceneMode.js";
 import { LSYSTEM_PRESET_LABELS } from "./lsystem/index.js";
 import {
@@ -221,7 +222,7 @@ export async function setupMorphUI(
       } catch (err) {
         if (err?.message !== "File picker cancelled.") {
           console.error("[morph] failed to import model", err);
-          window.alert(err?.message || "Failed to import model.");
+          window.alert(err?.message || t("alert.importModel"));
         }
       }
     });
@@ -1515,7 +1516,7 @@ export async function setupMorphUI(
         morphParams.shape = "model";
       } catch (err) {
         console.error("[organism] failed to load embedded model", err);
-        window.alert(err?.message || "Failed to load embedded model from organism.");
+        window.alert(err?.message || t("alert.embeddedModel"));
       }
     }
 
@@ -1524,7 +1525,7 @@ export async function setupMorphUI(
         await morphSystem.loadTextureAssetFromOrganism(state.textureAsset);
       } catch (err) {
         console.error("[organism] failed to load embedded texture", err);
-        window.alert(err?.message || "Failed to load embedded texture from organism.");
+        window.alert(err?.message || t("alert.embeddedTexture"));
       }
     } else if (resetMissingAssets || !state) {
       // New / opened file without an image — drop previous session bytes.

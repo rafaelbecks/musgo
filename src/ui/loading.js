@@ -1,7 +1,9 @@
-const LABELS = {
-  model: "Cargando modelo",
-  environment: "Cargando entorno",
-  drawing: "Generating drawing",
+import { t } from "../i18n.js";
+
+const LABEL_KEYS = {
+  model: "loading.model",
+  environment: "loading.environment",
+  drawing: "loading.drawing",
 };
 
 export function createLoading() {
@@ -13,6 +15,10 @@ export function createLoading() {
   const stack = [];
   let progress = null;
 
+  function labelFor(type) {
+    return t(LABEL_KEYS[type] || "loading");
+  }
+
   function render() {
     if (!root || !labelEl || !barEl) return;
     const type = stack.length ? stack[stack.length - 1] : null;
@@ -21,7 +27,7 @@ export function createLoading() {
       return;
     }
     root.hidden = false;
-    labelEl.textContent = LABELS[type] ?? "Loading";
+    labelEl.textContent = labelFor(type);
 
     if (progress == null || !Number.isFinite(progress)) {
       barEl.classList.add("loading-bar--indeterminate");
@@ -54,7 +60,7 @@ export function createLoading() {
     },
     setLabel(text) {
       if (!labelEl || stack.length === 0) return;
-      labelEl.textContent = text || LABELS[stack[stack.length - 1]] || "Loading";
+      labelEl.textContent = text || labelFor(stack[stack.length - 1]);
     },
   };
 }

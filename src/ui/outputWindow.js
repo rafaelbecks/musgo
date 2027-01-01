@@ -3,6 +3,8 @@
  * rendering; this only opens, closes, and reflects that window.
  */
 
+import { t } from "../i18n.js";
+
 const POPUP_NAME = "musgo-output";
 const POPUP_FEATURES = "popup=yes,width=1280,height=720";
 
@@ -22,10 +24,10 @@ export function createOutputWindow({
     const open = isOpen();
     if (button) {
       button.setAttribute("aria-pressed", open ? "true" : "false");
-      button.title = open ? "Close output window" : "Open output in a separate window";
+      button.title = open ? t("closeOutputWindow") : t("openOutputWindow");
       button.setAttribute(
         "aria-label",
-        open ? "Close output window" : "Open output in a separate window"
+        open ? t("closeOutputWindow") : t("openOutputWindow")
       );
     }
     icon?.classList.toggle("is-filled", open);
@@ -44,7 +46,7 @@ export function createOutputWindow({
     url.hash = "";
     outputWindow = window.open(url.href, POPUP_NAME, POPUP_FEATURES);
     if (!outputWindow) {
-      window.alert("Allow pop-ups to open the output window.");
+      window.alert(t("allowPopups"));
       sync();
       return;
     }

@@ -5,6 +5,7 @@ import {
   buildTechnicalDrawingFormula,
   formulaStamp,
 } from "../scene/technicalDrawingFormula.js";
+import { t } from "../i18n.js";
 
 export function createTechnicalDrawingPanel({
   container,
@@ -63,7 +64,7 @@ export function createTechnicalDrawingPanel({
       .exportSvg()
       .catch((err) => {
         console.error("[technical-drawing] SVG export failed", err);
-        window.alert(err?.message || "SVG export failed.");
+        window.alert(err?.message || t("alert.svgExport"));
       })
       .finally(() => {
         exportButton.disabled = false;

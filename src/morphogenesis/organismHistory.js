@@ -4,6 +4,7 @@
  */
 
 import { SHAPE_LABELS } from "./morphParams.js";
+import { t } from "../i18n.js";
 import {
   ORGANISM_TYPE,
   ensureOrganismDraftId,
@@ -421,7 +422,7 @@ function scheduleApply() {
     } catch (err) {
       console.error("[history] restore failed", err);
       if (typeof window !== "undefined") {
-        window.alert(err?.message || "No se pudo restaurar ese momento.");
+        window.alert(err?.message || t("alert.restoreMoment"));
       }
       return false;
     } finally {

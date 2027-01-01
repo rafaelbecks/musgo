@@ -3,22 +3,27 @@
  */
 
 import { iconSvg } from "./icons.js";
+import { t } from "../i18n.js";
 
 export const INSPECTOR_SECTIONS = [
-  { id: "morphogenesis", label: "Morphogenesis", icon: "morphogenesis" },
-  { id: "material", label: "Material", icon: "material" },
-  { id: "deform", label: "Deform", icon: "deform" },
-  { id: "modulate", label: "Modulate", icon: "modulate" },
-  { id: "world", label: "World", icon: "world" },
-  { id: "render", label: "Render", icon: "render" },
+  { id: "morphogenesis", icon: "morphogenesis" },
+  { id: "material", icon: "material" },
+  { id: "deform", icon: "deform" },
+  { id: "modulate", icon: "modulate" },
+  { id: "world", icon: "world" },
+  { id: "render", icon: "render" },
 ];
+
+export function sectionLabel(section) {
+  return t(`section.${section.id}`);
+}
 
 export function createToolsRail({
   root = document.getElementById("tools-rail"),
   paneRoot = document.getElementById("tools-scroll"),
   sections = INSPECTOR_SECTIONS,
 } = {}) {
-  if (!root) return { refresh() {}, select() {} };
+  if (!root) return { refresh() {}, select() {}, relabel() {} };
 
   root.replaceChildren();
   const buttons = [];
@@ -62,17 +67,28 @@ export function createToolsRail({
     refresh();
   }
 
+  function relabel() {
+    buttons.forEach((btn, i) => {
+      const label = sectionLabel(sections[i]);
+      btn.title = label;
+      btn.setAttribute("aria-label", label);
+      const labelEl = btn.querySelector(".tools-rail__label");
+      if (labelEl) labelEl.textContent = label;
+    });
+  }
+
   sections.forEach((section, index) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "tools-rail__btn";
     btn.dataset.section = section.id;
-    btn.title = section.label;
-    btn.setAttribute("aria-label", section.label);
+    const label = sectionLabel(section);
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
     btn.setAttribute("role", "tab");
     btn.innerHTML = `
       ${iconSvg(section.icon)}
-      <span class="tools-rail__label">${section.label}</span>
+      <span class="tools-rail__label">${label}</span>
     `;
     btn.addEventListener("click", () => select(index));
     root.appendChild(btn);
@@ -80,5 +96,5 @@ export function createToolsRail({
   });
 
   refresh();
-  return { refresh, select };
+  return { refresh, select, relabel };
 }

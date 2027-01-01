@@ -2,6 +2,8 @@
  * External systems modal: MIDI now, with placeholders for future I/O.
  */
 
+import { subscribeLocale, t } from "../i18n.js";
+
 const CLOSE_ICON_SVG = `
 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
   <line x1="18" y1="6" x2="6" y2="18" />
@@ -16,10 +18,10 @@ const TABS = [
   { id: "websocket", label: "WebSocket" },
 ];
 
-const PLACEHOLDERS = {
-  osc: "OSC input and output can land here later: host, port, and address maps.",
-  syphon: "Syphon / Spout output can land here later for sharing the viewport with other apps.",
-  websocket: "WebSocket bridges can land here later for remote control and live sessions.",
+const PLACEHOLDER_KEYS = {
+  osc: "external.osc",
+  syphon: "external.syphon",
+  websocket: "external.websocket",
 };
 
 export function createExternalSystemsModal() {
@@ -33,8 +35,8 @@ export function createExternalSystemsModal() {
   modal.innerHTML = `
     <div class="help-modal__content external-systems-modal__content">
       <header class="help-modal__header">
-        <h2 id="external-systems-title">External systems</h2>
-        <button type="button" class="help-modal__close" title="Close" aria-label="Close">
+        <h2 id="external-systems-title">${t("external.title")}</h2>
+        <button type="button" class="help-modal__close" title="${t("close")}" aria-label="${t("close")}">
           ${CLOSE_ICON_SVG}
         </button>
       </header>
@@ -52,7 +54,7 @@ export function createExternalSystemsModal() {
           .map(
             (tab) => `
           <div class="external-systems-modal__panel" data-panel="${tab.id}" hidden>
-            <p class="external-systems-modal__soon">${PLACEHOLDERS[tab.id]}</p>
+            <p class="external-systems-modal__soon">${t(PLACEHOLDER_KEYS[tab.id])}</p>
           </div>`
           )
           .join("")}
@@ -109,11 +111,25 @@ export function createExternalSystemsModal() {
   });
   window.addEventListener("keydown", onKeyDown);
 
+  function relabel() {
+    const title = modal.querySelector("#external-systems-title");
+    if (title) title.textContent = t("external.title");
+    closeBtn.title = t("close");
+    closeBtn.setAttribute("aria-label", t("close"));
+    for (const [id, key] of Object.entries(PLACEHOLDER_KEYS)) {
+      const el = modal.querySelector(`[data-panel="${id}"] .external-systems-modal__soon`);
+      if (el) el.textContent = t(key);
+    }
+  }
+
+  const unsubscribe = subscribeLocale(relabel);
+
   return {
     open: show,
     close: hide,
     midiHost: modal.querySelector("#external-midi-host"),
     destroy() {
+      unsubscribe();
       window.removeEventListener("keydown", onKeyDown);
       modal.remove();
       document.body.classList.remove("help-modal-open");

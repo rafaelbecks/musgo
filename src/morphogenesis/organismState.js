@@ -7,6 +7,7 @@ import {
 import { params as viewerParams, ORGANISM_PARAM_DEFAULTS } from "../config.js";
 import { modulationSystem } from "../modulation/modulationSystem.js";
 import { applySceneState, serializeSceneState } from "./sceneMode.js";
+import { t } from "../i18n.js";
 
 export const ORGANISM_TYPE = "organism";
 export const ORGANISM_VERSION = 1;
@@ -494,16 +495,14 @@ function refreshSpecimenLabel() {
   if (!session.filename) {
     const star = session.dirty ? "*" : "";
     el.textContent = `${DEFAULT_SPECIMEN_LABEL}${star}`;
-    el.title = session.dirty
-      ? "Unnamed specimen (unsaved changes)"
-      : "";
+    el.title = session.dirty ? t("specimen.unnamedDirty") : "";
     return;
   }
 
   const star = session.dirty ? "*" : "";
   el.textContent = `specimen: ${session.filename}${star}`;
   el.title = session.dirty
-    ? `${session.filename} (unsaved changes — ⌘S to save)`
+    ? t("specimen.dirty", { name: session.filename })
     : session.filename;
 }
 
@@ -737,10 +736,8 @@ export async function createNewOrganism() {
  */
 export function confirmDiscardUnsavedChanges() {
   if (!hasUnsavedOrganismChanges()) return true;
-  const name = session.filename ?? "untitled specimen";
-  return window.confirm(
-    `Discard unsaved changes to “${name}”?\n\nThis cannot be undone.`
-  );
+  const name = session.filename ?? t("confirm.untitled");
+  return window.confirm(t("confirm.discard", { name }));
 }
 
 /** Wire ⌘S / Ctrl+S to overwrite the current organism file. */
@@ -756,7 +753,7 @@ export function installOrganismSaveShortcut() {
     } catch (err) {
       if (err?.name === "AbortError" || err?.message === "File picker cancelled.") return;
       console.error("[organism] save failed", err);
-      window.alert(err?.message || "Failed to save organism file.");
+      window.alert(err?.message || t("alert.saveOrganism"));
     }
   };
 

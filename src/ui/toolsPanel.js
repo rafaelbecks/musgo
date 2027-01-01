@@ -29,7 +29,8 @@ import { pickImageFile } from "./imageFilePicker.js";
 import { randomDistinctDitherRgb } from "../scene/postprocessing/ditherTableValues.js";
 import { DITHER_PATTERN_OPTIONS } from "../scene/postprocessing/ditherPatterns.js";
 import { bindPoint3 } from "./pointBindings.js";
-import { INSPECTOR_SECTIONS } from "./toolsRail.js";
+import { INSPECTOR_SECTIONS, sectionLabel } from "./toolsRail.js";
+import { t } from "../i18n.js";
 import { iconSvg } from "./icons.js";
 
 const MIDI_MAPPING_PRESETS = {
@@ -45,17 +46,18 @@ function decorateToolsTabs(rootEl, tabs) {
   ];
   if (!buttons.length) {
     buttons = [...rootEl.querySelectorAll("button")].filter((btn) =>
-      tabs.some((tab) => btn.textContent?.trim() === tab.label)
+      tabs.some((tab) => btn.textContent?.trim() === sectionLabel(tab))
     );
   }
   tabs.forEach((tab, i) => {
     const btn = buttons[i];
     if (!btn) return;
     btn.classList.add("tools-tab");
-    btn.setAttribute("title", tab.label);
+    const label = sectionLabel(tab);
+    btn.setAttribute("title", label);
     btn.innerHTML = `
       ${iconSvg(tab.icon, { className: "ui-icon tools-tab__icon" })}
-      <span class="tools-tab__label">${tab.label}</span>
+      <span class="tools-tab__label">${label}</span>
     `;
   });
 }
@@ -77,7 +79,7 @@ export function createToolsPanel({
   if (midiContainer) midiPane.registerPlugin(TweakpaneRotationInputPlugin);
 
   const tab = pane.addTab({
-    pages: INSPECTOR_SECTIONS.map((section) => ({ title: section.label })),
+    pages: INSPECTOR_SECTIONS.map((section) => ({ title: sectionLabel(section) })),
   });
 
   decorateToolsTabs(container ?? pane.element, INSPECTOR_SECTIONS);
@@ -388,7 +390,7 @@ export function createToolsPanel({
           console.error("[organism] failed to load embedded environment", err);
           customEnvFile = null;
           window.alert(
-            err?.message || "Failed to load embedded environment from organism."
+            err?.message || t("alert.embeddedEnv")
           );
         }
       } else if (resetMissingAssets) {
@@ -1595,6 +1597,9 @@ export function createToolsPanel({
     applyEnvironment,
     setEnvironment,
     applyFeatureFlag: () => morphUi?.applyFeatureFlag?.(),
+    relabel() {
+      decorateToolsTabs(container ?? pane.element, INSPECTOR_SECTIONS);
+    },
     async loadOrganismFile(file, opts = {}) {
       await morphUiReady;
       return morphUi.loadOrganismFile(file, opts);

@@ -2,6 +2,8 @@
  * Fotogrametrías secta modal — list + load GLB / USDZ from ./fotogrametrias-secta/Modelos/
  */
 
+import { getLocale, subscribeLocale, t } from "../i18n.js";
+
 const INDEX_URL = "./fotogrametrias-secta/Modelos/index.json";
 const MODELS_BASE = "./fotogrametrias-secta/Modelos/";
 
@@ -40,13 +42,13 @@ export function createFotogrametriasModal({ loading, onSelectModel } = {}) {
   modal.innerHTML = `
     <div class="help-modal__content examples-modal__content">
       <header class="help-modal__header">
-        <h2 id="fotogrametrias-modal-title">Fotogrametrías secta</h2>
-        <button type="button" class="help-modal__close" title="Cerrar" aria-label="Cerrar">
+        <h2 id="fotogrametrias-modal-title">${t("fotogrametrias.title")}</h2>
+        <button type="button" class="help-modal__close" title="${t("close")}" aria-label="${t("close")}">
           ${CLOSE_ICON_SVG}
         </button>
       </header>
       <div class="help-modal__body examples-modal__body" id="fotogrametrias-modal-body">
-        <p class="help-modal__loading">Cargando…</p>
+        <p class="help-modal__loading">${t("loadingEllipsis")}</p>
       </div>
     </div>
   `;
@@ -59,13 +61,13 @@ export function createFotogrametriasModal({ loading, onSelectModel } = {}) {
 
   async function loadList() {
     if (loaded) return;
-    bodyEl.innerHTML = `<p class="help-modal__loading">Cargando…</p>`;
+    bodyEl.innerHTML = `<p class="help-modal__loading">${t("loadingEllipsis")}</p>`;
     try {
       const response = await fetch(INDEX_URL);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const files = await response.json();
       if (!Array.isArray(files) || files.length === 0) {
-        bodyEl.innerHTML = `<p>No se encontraron modelos.</p>`;
+        bodyEl.innerHTML = `<p>${t("fotogrametrias.empty")}</p>`;
         loaded = true;
         return;
       }
@@ -73,7 +75,7 @@ export function createFotogrametriasModal({ loading, onSelectModel } = {}) {
       const ordered = files
         .map(String)
         .sort((a, b) =>
-          String(a).localeCompare(String(b), "es", { sensitivity: "base" })
+          String(a).localeCompare(String(b), getLocale(), { sensitivity: "base" })
         );
 
       const list = document.createElement("ul");
@@ -96,7 +98,7 @@ export function createFotogrametriasModal({ loading, onSelectModel } = {}) {
       loaded = true;
     } catch (err) {
       console.error("[fotogrametrias] failed to load index", err);
-      bodyEl.innerHTML = `<p>No se pudo cargar la lista de modelos.</p>`;
+      bodyEl.innerHTML = `<p>${t("fotogrametrias.loadError")}</p>`;
     }
   }
 
@@ -113,7 +115,7 @@ export function createFotogrametriasModal({ loading, onSelectModel } = {}) {
       await onSelectModel?.(file);
     } catch (err) {
       console.error("[fotogrametrias] failed to open", filename, err);
-      window.alert(err?.message || `No se pudo abrir ${filename}`);
+      window.alert(err?.message || t("fotogrametrias.openError", { name: filename }));
     } finally {
       loading?.end("model");
     }
@@ -148,10 +150,22 @@ export function createFotogrametriasModal({ loading, onSelectModel } = {}) {
   });
   window.addEventListener("keydown", onKeyDown);
 
+  function relabel() {
+    const title = modal.querySelector("#fotogrametrias-modal-title");
+    if (title) title.textContent = t("fotogrametrias.title");
+    closeBtn.title = t("close");
+    closeBtn.setAttribute("aria-label", t("close"));
+    loaded = false;
+    if (isOpen) loadList();
+  }
+
+  const unsubscribe = subscribeLocale(relabel);
+
   return {
     open: show,
     close: hide,
     destroy() {
+      unsubscribe();
       window.removeEventListener("keydown", onKeyDown);
       modal.remove();
     },

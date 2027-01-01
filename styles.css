@@ -14,6 +14,54 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("./fonts/IBMPlexSans-Light.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("./fonts/IBMPlexSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("./fonts/IBMPlexSans-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("./fonts/IBMPlexMono-Light.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("./fonts/IBMPlexMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("./fonts/IBMPlexMono-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg: #0a0a0c;
   --panel: #121218;
@@ -1367,7 +1415,7 @@ body.musgo-file-dragover #app:not([hidden]) #viewer-panel {
   background: #000;
   border: 1px solid rgba(255, 255, 255, 0.35);
   color: var(--text);
-  font-family: "Analo Grotesk", "IBM Plex Sans", sans-serif;
+  font-family: "IBM Plex Sans", sans-serif;
 }
 
 .help-modal__header {
@@ -1413,6 +1461,7 @@ body.musgo-file-dragover #app:not([hidden]) #viewer-panel {
   overflow-y: auto;
   line-height: 1.55;
   font-size: 14px;
+  font-family: "IBM Plex Sans", sans-serif;
   color: rgba(255, 255, 255, 0.88);
 }
 
@@ -1577,7 +1626,7 @@ body.musgo-file-dragover #app:not([hidden]) #viewer-panel {
   background: transparent;
   color: #fff;
   text-align: left;
-  font-family: "Analo Grotesk", "IBM Plex Sans", sans-serif;
+  font-family: "IBM Plex Sans", sans-serif;
   cursor: var(--cursor);
 }
 
@@ -1802,7 +1851,7 @@ body.musgo-file-dragover #app:not([hidden]) #viewer-panel {
   background: transparent;
   color: #fff;
   text-align: left;
-  font-family: "Analo Grotesk", "IBM Plex Sans", sans-serif;
+  font-family: "IBM Plex Sans", sans-serif;
   cursor: var(--cursor);
 }
 

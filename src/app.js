@@ -47,6 +47,7 @@ import { createStatusBar } from "./ui/statusBar.js";
 import { createExternalSystemsModal } from "./ui/externalSystemsModal.js";
 import { createShortcutsModal } from "./ui/shortcutsModal.js";
 import { hasUnsavedOrganismChanges } from "./morphogenesis/organismState.js";
+import { setLocale, subscribeLocale, t } from "./i18n.js";
 
 export async function bootApp({
   pendingOrganismFile = null,
@@ -185,7 +186,7 @@ export async function bootApp({
         underwaterSystem?.refreshFromMorph();
       } catch (err) {
         console.error("[examples] load failed", err);
-        window.alert(err?.message || "Failed to load example.");
+        window.alert(err?.message || t("alert.loadExample"));
       }
     },
   });
@@ -217,7 +218,7 @@ export async function bootApp({
         underwaterSystem?.refreshFromMorph();
       } catch (err) {
         console.error("[fotogrametrias] load failed", err);
-        window.alert(err?.message || "No se pudo cargar el modelo.");
+        window.alert(err?.message || t("alert.loadModel"));
       }
     },
   });
@@ -311,6 +312,8 @@ export async function bootApp({
       },
       experimental: () => setExperimental(!isExperimental()),
       outputWindow: () => outputWindow.toggle(),
+      langEn: () => setLocale("en"),
+      langEs: () => setLocale("es"),
     },
   });
 
@@ -371,6 +374,17 @@ export async function bootApp({
 
   subscribeOrganismHistory(() => appMenu.refresh());
 
+  subscribeLocale(() => {
+    appMenu.relabel();
+    toolsRail.relabel();
+    viewportToolbar.relabel();
+    toolsPanel.relabel?.();
+    statusBar.refresh();
+    sculptToolbar.relabel?.();
+    outputWindow.sync();
+    syncOrganismDirty();
+  });
+
   window.addEventListener("keydown", (ev) => {
     const mod = ev.metaKey || ev.ctrlKey;
     if (!mod) return;
@@ -405,7 +419,7 @@ export async function bootApp({
       toolsPanel.openOrganism().catch((err) => {
         if (err?.message === "File picker cancelled." || err?.message === "No file selected.") return;
         console.error("[organism] open failed", err);
-        window.alert(err?.message || "Failed to open organism file.");
+        window.alert(err?.message || t("alert.openOrganism"));
       });
       return;
     }
@@ -414,7 +428,7 @@ export async function bootApp({
       ev.preventDefault();
       newOrganism().catch((err) => {
         console.error("[organism] new failed", err);
-        window.alert(err?.message || "Failed to create new specimen.");
+        window.alert(err?.message || t("alert.newSpecimen"));
       });
     }
   });
@@ -442,7 +456,7 @@ export async function bootApp({
       });
     } catch (err) {
       console.error("[organism] splash load failed", err);
-      window.alert(err?.message || "Failed to load organism file.");
+      window.alert(err?.message || t("alert.loadOrganism"));
     }
   } else if (pendingModelFile || pendingImportSrc || pendingImportPrompt) {
     try {
@@ -453,7 +467,7 @@ export async function bootApp({
     } catch (err) {
       if (err?.message !== "File picker cancelled.") {
         console.error("[import] splash import failed", err);
-        window.alert(err?.message || "No se pudo importar el modelo.");
+        window.alert(err?.message || t("alert.importModel"));
       }
     }
   }
@@ -565,7 +579,7 @@ export async function bootApp({
       } catch (err) {
         if (err?.message === "Cancelled.") return;
         console.error("[organism] external open failed", err);
-        window.alert(err?.message || "Failed to open organism file.");
+        window.alert(err?.message || t("alert.openOrganism"));
       }
     },
     async importModelExternal(file = null, { src = null, promptPicker = false } = {}) {
@@ -574,7 +588,7 @@ export async function bootApp({
       } catch (err) {
         if (err?.message === "File picker cancelled.") return;
         console.error("[import] external import failed", err);
-        window.alert(err?.message || "No se pudo importar el modelo.");
+        window.alert(err?.message || t("alert.importModel"));
       }
     },
   };

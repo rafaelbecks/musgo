@@ -2,6 +2,8 @@
  * Keyboard shortcuts reference.
  */
 
+import { subscribeLocale, t } from "../i18n.js";
+
 const CLOSE_ICON_SVG = `
 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
   <line x1="18" y1="6" x2="6" y2="18" />
@@ -10,19 +12,26 @@ const CLOSE_ICON_SVG = `
 `.trim();
 
 const ROWS = [
-  ["Space", "Enter the editor from the splash screen"],
-  ["⌘N", "New organism"],
-  ["⌘O", "Open organism"],
-  ["⌘S", "Save organism"],
-  ["⌘Z / ⇧⌘Z", "Undo / redo"],
-  ["⌃I", "Showcase mode"],
-  ["L", "Set water light from camera"],
-  ["[ / ]", "Sculpt brush size"],
-  ["Shift + [ / ]", "Sculpt strength"],
-  ["Option + [ / ]", "Sculpt detail"],
-  ["X / Y / Z", "Sculpt symmetry"],
-  ["Shift", "Negative sculpt stroke"],
+  ["Space", "shortcuts.space"],
+  ["⌘N", "shortcuts.new"],
+  ["⌘O", "shortcuts.open"],
+  ["⌘S", "shortcuts.save"],
+  ["⌘Z / ⇧⌘Z", "shortcuts.undo"],
+  ["⌃I", "shortcuts.showcase"],
+  ["L", "shortcuts.waterLight"],
+  ["[ / ]", "shortcuts.brushSize"],
+  ["Shift + [ / ]", "shortcuts.brushStrength"],
+  ["Option + [ / ]", "shortcuts.brushDetail"],
+  ["X / Y / Z", "shortcuts.symmetry"],
+  ["Shift", "shortcuts.negative"],
 ];
+
+function rowsHtml() {
+  return ROWS.map(
+    ([keys, key]) =>
+      `<div class="shortcuts-modal__row"><dt>${keys}</dt><dd>${t(key)}</dd></div>`
+  ).join("");
+}
 
 export function createShortcutsModal() {
   const modal = document.createElement("div");
@@ -35,17 +44,14 @@ export function createShortcutsModal() {
   modal.innerHTML = `
     <div class="help-modal__content shortcuts-modal__content">
       <header class="help-modal__header">
-        <h2 id="shortcuts-modal-title">Keyboard shortcuts</h2>
-        <button type="button" class="help-modal__close" title="Close" aria-label="Close">
+        <h2 id="shortcuts-modal-title">${t("shortcuts.title")}</h2>
+        <button type="button" class="help-modal__close" title="${t("close")}" aria-label="${t("close")}">
           ${CLOSE_ICON_SVG}
         </button>
       </header>
       <div class="help-modal__body">
         <dl class="shortcuts-modal__list">
-          ${ROWS.map(
-            ([keys, label]) =>
-              `<div class="shortcuts-modal__row"><dt>${keys}</dt><dd>${label}</dd></div>`
-          ).join("")}
+          ${rowsHtml()}
         </dl>
       </div>
     </div>
@@ -84,10 +90,22 @@ export function createShortcutsModal() {
   });
   window.addEventListener("keydown", onKeyDown);
 
+  function relabel() {
+    const title = modal.querySelector("#shortcuts-modal-title");
+    if (title) title.textContent = t("shortcuts.title");
+    closeBtn.title = t("close");
+    closeBtn.setAttribute("aria-label", t("close"));
+    const list = modal.querySelector(".shortcuts-modal__list");
+    if (list) list.innerHTML = rowsHtml();
+  }
+
+  const unsubscribe = subscribeLocale(relabel);
+
   return {
     open: show,
     close: hide,
     destroy() {
+      unsubscribe();
       window.removeEventListener("keydown", onKeyDown);
       modal.remove();
     },

@@ -4,6 +4,7 @@
  */
 
 import { iconElement } from "./icons.js";
+import { subscribeLocale, t } from "../i18n.js";
 export function createOrganismList({ morphSystem }) {
   const app = document.getElementById("app");
   const root = document.getElementById("outliner");
@@ -41,7 +42,7 @@ export function createOrganismList({ morphSystem }) {
     input.className = "outliner__rename";
     input.value = item.name || "";
     input.maxLength = 80;
-    input.setAttribute("aria-label", "Organism name");
+    input.setAttribute("aria-label", t("outliner.name"));
     input.spellcheck = false;
     nameEl.replaceWith(input);
     input.focus();
@@ -91,28 +92,28 @@ export function createOrganismList({ morphSystem }) {
 
       const label = document.createElement("span");
       label.className = "outliner__name";
-      label.textContent = item.name || "organism";
-      label.title = item.name || "organism";
+      label.textContent = item.name || t("outliner.fallback");
+      label.title = item.name || t("outliner.fallback");
 
       const actions = document.createElement("span");
       actions.className = "outliner__actions";
 
-      const pencil = iconButton("pencil", "Rename");
+      const pencil = iconButton("pencil", t("outliner.rename"));
       pencil.addEventListener("click", () => startRename(item, row));
 
-      const move = iconButton("move-3d", "Move");
+      const move = iconButton("move-3d", t("outliner.move"));
       move.classList.toggle("is-on", Boolean(item.moving));
       move.setAttribute("aria-pressed", item.moving ? "true" : "false");
       move.addEventListener("click", () => morphSystem.toggleMoveForKey?.(item.key));
 
-      const remove = iconButton("trash-2", "Delete");
+      const remove = iconButton("trash-2", t("outliner.delete"));
       const canDelete = state.items.length > 1;
       remove.disabled = !canDelete;
-      if (!canDelete) remove.title = "Keep at least one organism";
+      if (!canDelete) remove.title = t("outliner.keepOne");
       remove.addEventListener("click", () => {
         if (!canDelete) return;
-        const name = item.name || "organism";
-        const ok = window.confirm(`Delete “${name}”?`);
+        const name = item.name || t("outliner.fallback");
+        const ok = window.confirm(t("outliner.confirmDelete", { name }));
         if (!ok) return;
         editingKey = null;
         morphSystem.deleteOutlinerKey?.(item.key);
@@ -131,5 +132,6 @@ export function createOrganismList({ morphSystem }) {
   });
 
   morphSystem.setOutlinerListener?.(refresh);
+  subscribeLocale(() => refresh());
   return { refresh };
 }
