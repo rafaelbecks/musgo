@@ -18,6 +18,7 @@ const ROWS = [
   ["⌘S", "shortcuts.save"],
   ["⌘Z / ⇧⌘Z", "shortcuts.undo"],
   ["⌃I", "shortcuts.showcase"],
+  ["T", "shortcuts.technicalDrawing"],
   ["L", "shortcuts.waterLight"],
   ["[ / ]", "shortcuts.brushSize"],
   ["Shift + [ / ]", "shortcuts.brushStrength"],

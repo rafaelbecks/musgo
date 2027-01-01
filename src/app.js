@@ -386,10 +386,25 @@ export async function bootApp({
   });
 
   window.addEventListener("keydown", (ev) => {
-    const mod = ev.metaKey || ev.ctrlKey;
-    if (!mod) return;
     const tag = ev.target?.tagName;
     const typing = tag === "INPUT" || tag === "TEXTAREA" || ev.target?.isContentEditable;
+
+    if (
+      ev.code === "KeyT" &&
+      !ev.metaKey &&
+      !ev.ctrlKey &&
+      !ev.altKey &&
+      !ev.shiftKey &&
+      !ev.repeat
+    ) {
+      if (typing || !isExperimental()) return;
+      ev.preventDefault();
+      setTechnicalDrawing(!technicalDrawing.isActive());
+      return;
+    }
+
+    const mod = ev.metaKey || ev.ctrlKey;
+    if (!mod) return;
 
     if (
       ev.code === "KeyI" &&

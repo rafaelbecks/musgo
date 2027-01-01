@@ -99,6 +99,7 @@ export const es = {
   "shortcuts.save": "Guardar organismo",
   "shortcuts.undo": "Deshacer / rehacer",
   "shortcuts.showcase": "Modo showcase",
+  "shortcuts.technicalDrawing": "Dibujo técnico",
   "shortcuts.waterLight": "Poner la luz del agua desde la cámara",
   "shortcuts.brushSize": "Tamaño del pincel de sculpt",
   "shortcuts.brushStrength": "Fuerza de sculpt",

@@ -124,6 +124,7 @@ export function createAppMenu({
         {
           id: "technicalDrawing",
           labelKey: "menu.technicalDrawing",
+          shortcut: "T",
           type: "checkbox",
           icon: "ruler",
           visible: () => actions.isExperimental?.(),

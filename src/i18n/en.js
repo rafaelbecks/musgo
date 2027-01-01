@@ -99,6 +99,7 @@ export const en = {
   "shortcuts.save": "Save organism",
   "shortcuts.undo": "Undo / redo",
   "shortcuts.showcase": "Showcase mode",
+  "shortcuts.technicalDrawing": "Technical drawing",
   "shortcuts.waterLight": "Set water light from camera",
   "shortcuts.brushSize": "Sculpt brush size",
   "shortcuts.brushStrength": "Sculpt strength",
