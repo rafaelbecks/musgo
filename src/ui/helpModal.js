@@ -4,12 +4,14 @@
 
 import { createMusgoLogo } from "../splash/musgoLogo.js";
 import { iconSvg } from "./icons.js";
-import { subscribeLocale, t } from "../i18n.js";
+import { getLocale, subscribeLocale, t } from "../i18n.js";
 
 const APP_VERSION = "0.1.0";
 const REPO_URL = "https://github.com/rafaelbecks/musgo";
 const ABOUT_LOGO_WIDTH = 168;
-const RESEARCH_MARKDOWN_URL = "./ACKNOWLEDGMENTS.md";
+function researchMarkdownUrl() {
+  return getLocale() === "es" ? "./ACKNOWLEDGMENTS.es.md" : "./ACKNOWLEDGMENTS.md";
+}
 const PREVIEW_LIMIT = 3;
 const SITE_PREVIEWS = [
   {
@@ -216,11 +218,13 @@ export function createHelpModal() {
 
   async function loadContent() {
     if (loaded) return;
+    const markdownUrl = researchMarkdownUrl();
+    const markdownName = markdownUrl.replace("./", "");
     bodyEl.innerHTML = `<p class="help-modal__loading">${t("loadingEllipsis")}</p>`;
     try {
       const [{ marked }, response] = await Promise.all([
         import("https://esm.sh/marked@15.0.7"),
-        fetch(RESEARCH_MARKDOWN_URL),
+        fetch(markdownUrl),
       ]);
       if (!response.ok) throw new Error(`ACKNOWLEDGMENTS HTTP ${response.status}`);
       bodyEl.innerHTML = marked.parse(await response.text());
@@ -232,7 +236,7 @@ export function createHelpModal() {
       });
     } catch (err) {
       console.error("[research] failed to load acknowledgments", err);
-      bodyEl.innerHTML = `<p>${t("research.loadError").replace("ACKNOWLEDGMENTS.md", `<a href="./ACKNOWLEDGMENTS.md" target="_blank" rel="noreferrer">ACKNOWLEDGMENTS.md</a>`)}</p>`;
+      bodyEl.innerHTML = `<p>${t("research.loadError").replace("ACKNOWLEDGMENTS.md", `<a href="${markdownUrl}" target="_blank" rel="noreferrer">${markdownName}</a>`)}</p>`;
     }
   }
 
@@ -271,6 +275,8 @@ export function createHelpModal() {
     if (title) title.textContent = t("research.title");
     closeBtn.title = t("close");
     closeBtn.setAttribute("aria-label", t("close"));
+    loaded = false;
+    if (open) loadContent();
   }
 
   const unsubscribe = subscribeLocale(relabel);

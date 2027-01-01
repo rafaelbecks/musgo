@@ -57,7 +57,7 @@ export const es = {
   "section.material": "Material",
   "section.deform": "Deformar",
   "section.modulate": "Modular",
-  "section.world": "Mundo",
+  "section.world": "Entorno",
   "section.render": "Render",
 
   "tool.select": "Seleccionar",
